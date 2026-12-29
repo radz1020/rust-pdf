@@ -1,0 +1,24 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Built installers & release output (uploaded as GitHub Release assets)
+/dist/
+
+# Keep pdfium.dll & headers for instant builds/CI, skip redundant archive
+/vendor/pdfium/*.tgz
+
+# Signing certificates & secrets (NEVER commit!)
+*.pfx
+*.p12
+*.cer
+*.key
+metadata.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp

@@ -1,0 +1,70 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 6 0 R 7 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Outlines /First 11 0 R /Last 13 0 R /Count 3 >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+8 0 obj
+<< /Length 146 >>
+stream
+BT /F1 24 Tf 72 700 Td (FolioPDF Welcome Guide) Tj 0 -36 Td /F1 13 Tf (Page 1: Ultra-fast native Windows PDF reader built in Rust + PDFium.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Length 178 >>
+stream
+BT /F1 24 Tf 72 700 Td (Keyboard Shortcuts & Navigation) Tj 0 -36 Td /F1 13 Tf (Page 2: Use Ctrl+F to search, Ctrl+O to open, W for Fit Width, F for Fit Page, R to rotate.) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Length 157 >>
+stream
+BT /F1 24 Tf 72 700 Td (Night Reading & Low Memory) Tj 0 -36 Td /F1 13 Tf (Page 3: Bounded LRU page cache keeps RAM usage tiny even on huge documents.) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Title (1. Welcome Guide) /Parent 4 0 R /Next 12 0 R /Dest [5 0 R /Fit] >>
+endobj
+12 0 obj
+<< /Title (2. Keyboard Shortcuts) /Parent 4 0 R /Prev 11 0 R /Next 13 0 R /Dest [6 0 R /Fit] >>
+endobj
+13 0 obj
+<< /Title (3. Night Reading & Performance) /Parent 4 0 R /Prev 12 0 R /Dest [7 0 R /Fit] >>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000143 00000 n 
+0000000213 00000 n 
+0000000286 00000 n 
+0000000412 00000 n 
+0000000538 00000 n 
+0000000665 00000 n 
+0000000862 00000 n 
+0000001091 00000 n 
+0000001300 00000 n 
+0000001394 00000 n 
+0000001506 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R >>
+startxref
+1614
+%%EOF
