@@ -97,7 +97,7 @@ begin
     end;
   end;
 end;
-procedure UninstallOldFolioPDF();
+procedure CleanupLegacyInstall();
 var
   UninstallPath: String;
   ResultCode: Integer;
@@ -105,7 +105,7 @@ var
 begin
   OldKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3B5C1E-92A4-4D6B-B8E1-3C4A7F2D9E10}_is1';
 
-  { Check per-user HKCU installation of FolioPDF }
+  { Check per-user HKCU legacy installation }
   if RegQueryStringValue(HKCU, OldKey, 'UninstallString', UninstallPath) then
   begin
     UninstallPath := RemoveQuotes(UninstallPath);
@@ -113,7 +113,7 @@ begin
       Exec(UninstallPath, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 
-  { Check all-users HKLM installation of FolioPDF (elevates via UAC if needed) }
+  { Check all-users HKLM legacy installation (elevates via UAC if needed) }
   if RegQueryStringValue(HKLM, OldKey, 'UninstallString', UninstallPath) then
   begin
     UninstallPath := RemoveQuotes(UninstallPath);
@@ -130,5 +130,5 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
-    UninstallOldFolioPDF();
+    CleanupLegacyInstall();
 end;
