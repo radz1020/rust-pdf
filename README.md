@@ -36,4 +36,4 @@ cargo build --release
 .\scripts\sign-and-release.ps1
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) for past updates. Licensed under [MIT](LICENSE).
+See [CHANGELOG.md](CHANGELOG.md) for past updates. Licensed under [MIT](LICENSE) | [Code Signing & Privacy Policy](CODE_SIGNING_POLICY.md).

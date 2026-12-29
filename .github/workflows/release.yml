@@ -23,68 +23,65 @@ jobs:
         shell: pwsh
         run: cargo build --release
 
-      - name: Sign RustPDF.exe with Azure Trusted Signing (SmartScreen)
-        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ACCOUNT != '' }}
-        uses: azure/trusted-signing-action@v0.5.7
+      - name: Upload unsigned RustPDF.exe for SignPath
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: upload-unsigned-exe
+        uses: actions/upload-artifact@v4
         with:
-          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
-          files-folder: target/release
-          files-folder-filter: RustPDF.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          name: unsigned-rustpdf-exe
+          path: target/release/RustPDF.exe
 
-      - name: Sign RustPDF.exe with PFX Certificate (optional fallback)
-        if: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+      - name: Sign RustPDF.exe with SignPath Foundation
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'rust-pdf' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-exe
+
+      - name: Replace RustPDF.exe with signed binary
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
         shell: pwsh
-        env:
-          PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          PFX_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
-          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-          & $st sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:PFX_PASS target\release\RustPDF.exe
-          Remove-Item $pfx -Force
+          $signed = Get-ChildItem signed-exe -Recurse -Filter RustPDF.exe | Select-Object -First 1
+          if (-not $signed) { throw "Signed RustPDF.exe not found in signed-exe/" }
+          Copy-Item $signed.FullName target\release\RustPDF.exe -Force
 
       - name: Compile Inno Setup installer
         shell: pwsh
         run: iscc installer\RustPDF.iss
 
-      - name: Sign Setup Installer with Azure Trusted Signing (SmartScreen)
-        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ACCOUNT != '' }}
-        uses: azure/trusted-signing-action@v0.5.7
+      - name: Upload unsigned installer for SignPath
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v4
         with:
-          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
-          files-folder: dist
-          files-folder-filter: RustPDF-Setup-*-x64.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          name: unsigned-rustpdf-installer
+          path: dist/RustPDF-Setup-*-x64.exe
 
-      - name: Sign Setup Installer with PFX Certificate (optional fallback)
-        if: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+      - name: Sign installer with SignPath Foundation
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'rust-pdf' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-installer
+
+      - name: Replace installer with signed binary
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
         shell: pwsh
-        env:
-          PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          PFX_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
-          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-          $exe = Get-ChildItem dist\RustPDF-Setup-*-x64.exe | Select-Object -First 1 -ExpandProperty FullName
-          & $st sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:PFX_PASS $exe
-          Remove-Item $pfx -Force
+          $signed = Get-ChildItem signed-installer -Recurse -Filter "RustPDF-Setup-*-x64.exe" | Select-Object -First 1
+          if (-not $signed) { throw "Signed installer not found in signed-installer/" }
+          Copy-Item $signed.FullName (Join-Path dist $signed.Name) -Force
 
       - name: Generate SHA256SUMS.txt
         shell: pwsh
