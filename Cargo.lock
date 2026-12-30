@@ -2774,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "rust-pdf"
-version = "6.2.0"
+version = "6.2.1"
 dependencies = [
  "arboard",
  "directories",
@@ -2791,7 +2791,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "ureq",
  "windows-sys 0.52.0",
  "zip",
 ]

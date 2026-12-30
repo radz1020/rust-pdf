@@ -2104,7 +2104,7 @@ impl RustPdfApp {
                                 .color(pal.accent_soft),
                         );
                         ui.label(
-                            RichText::new("5.0 Studio")
+                            RichText::new(format!("v{} Studio", updater::CURRENT_VERSION))
                                 .size(11.0)
                                 .color(ui.visuals().weak_text_color()),
                         );
@@ -4264,9 +4264,10 @@ impl RustPdfApp {
                         });
                     } else {
                         ui.label(
-                            RichText::new(
-                                "Rust PDF 5.0 Studio  •  PDF, PPTX, ODP, DOCX, MD, Translator & Student Study Suite  •  Ctrl+K Palette",
-                            )
+                            RichText::new(format!(
+                                "Rust PDF v{} Studio  •  PDF, PPTX, ODP, DOCX, MD, Translator & Student Study Suite  •  Ctrl+K Palette",
+                                updater::CURRENT_VERSION
+                            ))
                             .size(11.2)
                             .color(ui.visuals().weak_text_color()),
                         );

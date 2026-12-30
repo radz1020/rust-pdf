@@ -8,7 +8,6 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
 
 /// Public GitHub releases repository used silently by the in-app updater.
 /// End-users never see this URL — Rust PDF checks and downloads updates silently in-app.
@@ -435,45 +434,184 @@ struct GhRelease {
     assets: Vec<GhAsset>,
 }
 
-fn http_agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .build()
-        .into()
+fn parse_https_url(url: &str) -> Result<(bool, String, u16, String), String> {
+    let (https, rest) = if let Some(r) = url.strip_prefix("https://") {
+        (true, r)
+    } else if let Some(r) = url.strip_prefix("http://") {
+        (false, r)
+    } else {
+        return Err("Invalid update URL.".to_string());
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, "/"),
+    };
+    let default_port = if https { 443 } else { 80 };
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h.to_string(), p.parse::<u16>().unwrap_or(default_port)),
+        None => (authority.to_string(), default_port),
+    };
+    if host.is_empty() {
+        return Err("Invalid update URL host.".to_string());
+    }
+    Ok((https, host, port, path.to_string()))
+}
+
+#[cfg(windows)]
+fn to_wide(s: &str) -> Vec<u16> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    OsStr::new(s).encode_wide().chain(Some(0)).collect()
+}
+
+/// Native Windows WinHTTP GET (uses Windows TLS 1.3, Happy Eyeballs IPv4/IPv6, system proxy, and automatic HTTPS redirects).
+fn winhttp_get_text(url: &str, extra_headers: &[&str]) -> Result<(u16, String), String> {
+    #[cfg(windows)]
+    unsafe {
+        use std::ffi::c_void;
+        use std::ptr;
+        use windows_sys::Win32::Networking::WinHttp::{
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
+            WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS,
+            WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle,
+            WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable,
+            WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+            WinHttpSetOption, WinHttpSetTimeouts,
+        };
+
+        let (https, host, port, path) = parse_https_url(url)?;
+        let ua = to_wide(&format!("RustPDF/{CURRENT_VERSION}"));
+        let h_session = WinHttpOpen(
+            ua.as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            ptr::null(),
+            ptr::null(),
+            0,
+        );
+        if h_session.is_null() {
+            return Err("Could not initialize network connection.".to_string());
+        }
+        let _ = WinHttpSetTimeouts(h_session, 15_000, 15_000, 20_000, 30_000);
+
+        let host_w = to_wide(&host);
+        let h_connect = WinHttpConnect(h_session, host_w.as_ptr(), port, 0);
+        if h_connect.is_null() {
+            WinHttpCloseHandle(h_session);
+            return Err("Could not connect to the update server. Check your internet connection and try again.".to_string());
+        }
+
+        let verb_w = to_wide("GET");
+        let path_w = to_wide(&path);
+        let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
+        let h_req = WinHttpOpenRequest(
+            h_connect,
+            verb_w.as_ptr(),
+            path_w.as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            ptr::null_mut(),
+            flags,
+        );
+        if h_req.is_null() {
+            WinHttpCloseHandle(h_connect);
+            WinHttpCloseHandle(h_session);
+            return Err("Could not open update request.".to_string());
+        }
+
+        let policy: u32 = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+        let _ = WinHttpSetOption(
+            h_req,
+            WINHTTP_OPTION_REDIRECT_POLICY,
+            &policy as *const u32 as *const c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+
+        let mut hdr_buf = String::new();
+        for h in extra_headers {
+            hdr_buf.push_str(h);
+            hdr_buf.push_str("\r\n");
+        }
+        let headers_w = if !hdr_buf.is_empty() {
+            Some(to_wide(&hdr_buf))
+        } else {
+            None
+        };
+        let (hdr_ptr, hdr_len) = match &headers_w {
+            Some(h) => (h.as_ptr(), (h.len() - 1) as u32),
+            None => (ptr::null(), 0),
+        };
+
+        let sent = WinHttpSendRequest(h_req, hdr_ptr, hdr_len, ptr::null_mut(), 0, 0, 0);
+        if sent == 0 || WinHttpReceiveResponse(h_req, ptr::null_mut()) == 0 {
+            WinHttpCloseHandle(h_req);
+            WinHttpCloseHandle(h_connect);
+            WinHttpCloseHandle(h_session);
+            return Err("Could not connect to the update server. Check your internet connection and try again.".to_string());
+        }
+
+        let mut status_code: u32 = 0;
+        let mut status_sz: u32 = std::mem::size_of::<u32>() as u32;
+        let _ = WinHttpQueryHeaders(
+            h_req,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            ptr::null(),
+            &mut status_code as *mut u32 as *mut c_void,
+            &mut status_sz,
+            ptr::null_mut(),
+        );
+
+        let mut out = Vec::new();
+        loop {
+            let mut avail: u32 = 0;
+            if WinHttpQueryDataAvailable(h_req, &mut avail) == 0 || avail == 0 {
+                break;
+            }
+            let mut chunk = vec![0u8; avail as usize];
+            let mut read: u32 = 0;
+            if WinHttpReadData(h_req, chunk.as_mut_ptr() as *mut _, avail, &mut read) == 0
+                || read == 0
+            {
+                break;
+            }
+            out.extend_from_slice(&chunk[..read as usize]);
+            if out.len() > 2_000_000 {
+                break;
+            }
+        }
+
+        WinHttpCloseHandle(h_req);
+        WinHttpCloseHandle(h_connect);
+        WinHttpCloseHandle(h_session);
+
+        Ok((status_code as u16, String::from_utf8_lossy(&out).to_string()))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (url, extra_headers);
+        Err("Updates are only supported on Windows.".to_string())
+    }
 }
 
 fn fetch_latest_github_release(
     repo: &str,
     include_prereleases: bool,
 ) -> Result<ReleaseInfo, String> {
-    let agent = http_agent();
-    let ua = format!("RustPDF/{CURRENT_VERSION}");
+    let headers = ["Accept: application/vnd.github+json"];
 
     let gh: GhRelease = if include_prereleases {
         let url = format!("https://api.github.com/repos/{repo}/releases?per_page=10");
-        let mut resp = agent
-            .get(&url)
-            .header("User-Agent", &ua)
-            .header("Accept", "application/vnd.github+json")
-            .call()
-            .map_err(format_ureq_error)?;
-        let list: Vec<GhRelease> = resp
-            .body_mut()
-            .read_json()
+        let (code, body) = winhttp_get_text(&url, &headers)?;
+        check_http_status(code)?;
+        let list: Vec<GhRelease> = serde_json::from_str(&body)
             .map_err(|_| "Could not read update information. Please try again later.".to_string())?;
         list.into_iter()
             .find(|r| !r.draft)
             .ok_or_else(|| "No updates are available yet.".to_string())?
     } else {
         let url = format!("https://api.github.com/repos/{repo}/releases/latest");
-        let mut resp = agent
-            .get(&url)
-            .header("User-Agent", &ua)
-            .header("Accept", "application/vnd.github+json")
-            .call()
-            .map_err(format_ureq_error)?;
-        resp.body_mut()
-            .read_json()
+        let (code, body) = winhttp_get_text(&url, &headers)?;
+        check_http_status(code)?;
+        serde_json::from_str(&body)
             .map_err(|_| "Could not read update information. Please try again later.".to_string())?
     };
 
@@ -508,14 +646,8 @@ fn fetch_latest_github_release(
             let l = a.name.to_ascii_lowercase();
             l == "sha256sums.txt" || l.ends_with(".sha256") || l.contains("sha256")
         }) {
-            if let Ok(mut r) = agent
-                .get(&sha_asset.browser_download_url)
-                .header("User-Agent", &ua)
-                .call()
-            {
-                if let Ok(txt) = r.body_mut().read_to_string() {
-                    expected_sha256 = parse_sha256_from_text(&txt, &exe_asset.name);
-                }
+            if let Ok((200, txt)) = winhttp_get_text(&sha_asset.browser_download_url, &[]) {
+                expected_sha256 = parse_sha256_from_text(&txt, &exe_asset.name);
             }
         }
     }
@@ -553,15 +685,12 @@ fn fetch_latest_github_release(
     })
 }
 
-fn format_ureq_error(err: ureq::Error) -> String {
-    match err {
-        ureq::Error::StatusCode(404) => {
-            "No updates are published yet. Please check back later.".to_string()
-        }
-        ureq::Error::StatusCode(403) => {
-            "Update server is temporarily busy. Please try again in a few minutes.".to_string()
-        }
-        _ => "Could not connect to the update server. Check your internet connection and try again.".to_string(),
+fn check_http_status(code: u16) -> Result<(), String> {
+    match code {
+        200..=299 => Ok(()),
+        404 => Err("No updates are published yet. Please check back later.".to_string()),
+        403 => Err("Update server is temporarily busy. Please try again in a few minutes.".to_string()),
+        _ => Err("Could not connect to the update server. Check your internet connection and try again.".to_string()),
     }
 }
 
@@ -597,106 +726,228 @@ fn download_and_verify_release(
     cancel_arc: &Arc<AtomicBool>,
     ctx: &egui::Context,
 ) -> Result<(PathBuf, String, Option<bool>, SignatureStatus), String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(300)))
-        .build()
-        .into();
-    let ua = format!("RustPDF/{CURRENT_VERSION}");
-    let mut resp = agent
-        .get(&release.download_url)
-        .header("User-Agent", &ua)
-        .call()
-        .map_err(|e| format!("Download failed: {e}"))?;
-
-    let content_len = resp
-        .headers()
-        .get("content-length")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(release.asset_size);
-
-    let safe_name = release
-        .asset_name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect::<String>();
-    let dest = std::env::temp_dir().join(format!("RustPDF-Update-{safe_name}"));
-    let mut file = File::create(&dest)
-        .map_err(|e| format!("Could not create temp update file: {e}"))?;
-
-    let mut reader = resp.body_mut().as_reader();
-    let mut hasher = Sha256::new();
-    let mut buf = [0u8; 64 * 1024];
-    let mut downloaded: u64 = 0;
-    let mut last_ui_bytes: u64 = 0;
-
-    loop {
-        if cancel_arc.load(AtomicOrdering::SeqCst) {
-            drop(file);
-            let _ = std::fs::remove_file(&dest);
-            return Err("__CANCELLED__".to_string());
-        }
-        let n = reader
-            .read(&mut buf)
-            .map_err(|e| format!("Download interrupted: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        file.write_all(&buf[..n])
-            .map_err(|e| format!("Failed writing update file: {e}"))?;
-        hasher.update(&buf[..n]);
-        downloaded += n as u64;
-
-        if downloaded - last_ui_bytes >= 128 * 1024 || downloaded == content_len {
-            last_ui_bytes = downloaded;
-            if let Ok(mut g) = status_arc.lock() {
-                *g = UpdateStatus::Downloading {
-                    release: release.clone(),
-                    downloaded,
-                    total: content_len.max(downloaded),
-                };
-            }
-            ctx.request_repaint();
-        }
-    }
-    file.flush()
-        .map_err(|e| format!("Failed finalizing update file: {e}"))?;
-    drop(file);
-
-    if downloaded < 100_000 {
-        let _ = std::fs::remove_file(&dest);
-        return Err("Downloaded file is too small to be a valid Rust PDF installer.".to_string());
-    }
-
-    if let Ok(mut g) = status_arc.lock() {
-        *g = UpdateStatus::Verifying {
-            release: release.clone(),
+    #[cfg(windows)]
+    unsafe {
+        use std::ffi::c_void;
+        use std::ptr;
+        use windows_sys::Win32::Networking::WinHttp::{
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
+            WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS,
+            WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+            WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+            WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
+            WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
         };
-    }
-    ctx.request_repaint();
 
-    let digest = hasher.finalize();
-    let sha256_hex = hex_lower(&digest);
-
-    let sha256_verified = if let Some(ref expected) = release.expected_sha256 {
-        let ok = expected.eq_ignore_ascii_case(&sha256_hex);
-        if !ok {
-            let _ = std::fs::remove_file(&dest);
-            return Err("Downloaded update failed integrity verification. Please try again.".to_string());
+        let (https, host, port, path) = parse_https_url(&release.download_url)?;
+        let ua = to_wide(&format!("RustPDF/{CURRENT_VERSION}"));
+        let h_session = WinHttpOpen(
+            ua.as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            ptr::null(),
+            ptr::null(),
+            0,
+        );
+        if h_session.is_null() {
+            return Err("Could not initialize download session.".to_string());
         }
-        Some(true)
-    } else {
-        None
-    };
+        let _ = WinHttpSetTimeouts(h_session, 20_000, 20_000, 30_000, 60_000);
 
-    let signature = verify_authenticode_signature(&dest);
-    Ok((dest, sha256_hex, sha256_verified, signature))
+        let host_w = to_wide(&host);
+        let h_connect = WinHttpConnect(h_session, host_w.as_ptr(), port, 0);
+        if h_connect.is_null() {
+            WinHttpCloseHandle(h_session);
+            return Err("Could not connect to download the update.".to_string());
+        }
+
+        let verb_w = to_wide("GET");
+        let path_w = to_wide(&path);
+        let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
+        let h_req = WinHttpOpenRequest(
+            h_connect,
+            verb_w.as_ptr(),
+            path_w.as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            ptr::null_mut(),
+            flags,
+        );
+        if h_req.is_null() {
+            WinHttpCloseHandle(h_connect);
+            WinHttpCloseHandle(h_session);
+            return Err("Could not start update download.".to_string());
+        }
+
+        let policy: u32 = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+        let _ = WinHttpSetOption(
+            h_req,
+            WINHTTP_OPTION_REDIRECT_POLICY,
+            &policy as *const u32 as *const c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+
+        let sent = WinHttpSendRequest(h_req, ptr::null(), 0, ptr::null_mut(), 0, 0, 0);
+        if sent == 0 || WinHttpReceiveResponse(h_req, ptr::null_mut()) == 0 {
+            WinHttpCloseHandle(h_req);
+            WinHttpCloseHandle(h_connect);
+            WinHttpCloseHandle(h_session);
+            return Err("Download failed. Check your internet connection and try again.".to_string());
+        }
+
+        let mut status_code: u32 = 0;
+        let mut status_sz: u32 = std::mem::size_of::<u32>() as u32;
+        let _ = WinHttpQueryHeaders(
+            h_req,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            ptr::null(),
+            &mut status_code as *mut u32 as *mut c_void,
+            &mut status_sz,
+            ptr::null_mut(),
+        );
+        if !(200..=299).contains(&status_code) {
+            WinHttpCloseHandle(h_req);
+            WinHttpCloseHandle(h_connect);
+            WinHttpCloseHandle(h_session);
+            return Err(format!("Download failed (HTTP {status_code}). Please try again."));
+        }
+
+        let mut content_len = release.asset_size;
+        let mut len_buf = [0u16; 64];
+        let mut len_bytes: u32 = (len_buf.len() * 2) as u32;
+        if WinHttpQueryHeaders(
+            h_req,
+            WINHTTP_QUERY_CONTENT_LENGTH,
+            ptr::null(),
+            len_buf.as_mut_ptr() as *mut c_void,
+            &mut len_bytes,
+            ptr::null_mut(),
+        ) != 0
+        {
+            let chars = (len_bytes as usize) / 2;
+            let s = String::from_utf16_lossy(&len_buf[..chars]);
+            if let Ok(parsed) = s.trim().parse::<u64>() {
+                if parsed > 0 {
+                    content_len = parsed;
+                }
+            }
+        }
+
+        let safe_name = release
+            .asset_name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect::<String>();
+        let dest = std::env::temp_dir().join(format!("RustPDF-Update-{safe_name}"));
+        let mut file = match File::create(&dest) {
+            Ok(f) => f,
+            Err(e) => {
+                WinHttpCloseHandle(h_req);
+                WinHttpCloseHandle(h_connect);
+                WinHttpCloseHandle(h_session);
+                return Err(format!("Could not create temp update file: {e}"));
+            }
+        };
+
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 64 * 1024];
+        let mut downloaded: u64 = 0;
+        let mut last_ui_bytes: u64 = 0;
+
+        loop {
+            if cancel_arc.load(AtomicOrdering::SeqCst) {
+                drop(file);
+                let _ = std::fs::remove_file(&dest);
+                WinHttpCloseHandle(h_req);
+                WinHttpCloseHandle(h_connect);
+                WinHttpCloseHandle(h_session);
+                return Err("__CANCELLED__".to_string());
+            }
+            let mut avail: u32 = 0;
+            if WinHttpQueryDataAvailable(h_req, &mut avail) == 0 || avail == 0 {
+                break;
+            }
+            let to_read = (avail as usize).min(buf.len()) as u32;
+            let mut read: u32 = 0;
+            if WinHttpReadData(h_req, buf.as_mut_ptr() as *mut _, to_read, &mut read) == 0
+                || read == 0
+            {
+                break;
+            }
+            let slice = &buf[..read as usize];
+            if let Err(e) = file.write_all(slice) {
+                drop(file);
+                let _ = std::fs::remove_file(&dest);
+                WinHttpCloseHandle(h_req);
+                WinHttpCloseHandle(h_connect);
+                WinHttpCloseHandle(h_session);
+                return Err(format!("Failed writing update file: {e}"));
+            }
+            hasher.update(slice);
+            downloaded += read as u64;
+
+            if downloaded - last_ui_bytes >= 128 * 1024 || downloaded == content_len {
+                last_ui_bytes = downloaded;
+                if let Ok(mut g) = status_arc.lock() {
+                    *g = UpdateStatus::Downloading {
+                        release: release.clone(),
+                        downloaded,
+                        total: content_len.max(downloaded),
+                    };
+                }
+                ctx.request_repaint();
+            }
+        }
+
+        WinHttpCloseHandle(h_req);
+        WinHttpCloseHandle(h_connect);
+        WinHttpCloseHandle(h_session);
+
+        file.flush()
+            .map_err(|e| format!("Failed finalizing update file: {e}"))?;
+        drop(file);
+
+        if downloaded < 100_000 {
+            let _ = std::fs::remove_file(&dest);
+            return Err("Downloaded file is incomplete. Please try again.".to_string());
+        }
+
+        if let Ok(mut g) = status_arc.lock() {
+            *g = UpdateStatus::Verifying {
+                release: release.clone(),
+            };
+        }
+        ctx.request_repaint();
+
+        let digest = hasher.finalize();
+        let sha256_hex = hex_lower(&digest);
+
+        let sha256_verified = if let Some(ref expected) = release.expected_sha256 {
+            let ok = expected.eq_ignore_ascii_case(&sha256_hex);
+            if !ok {
+                let _ = std::fs::remove_file(&dest);
+                return Err(
+                    "Downloaded update failed integrity verification. Please try again.".to_string(),
+                );
+            }
+            Some(true)
+        } else {
+            None
+        };
+
+        let signature = verify_authenticode_signature(&dest);
+        Ok((dest, sha256_hex, sha256_verified, signature))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (release, status_arc, cancel_arc, ctx);
+        Err("Updates are only supported on Windows.".to_string())
+    }
 }
 
 fn compute_file_sha256(path: &Path) -> Result<String, String> {
@@ -850,6 +1101,23 @@ mod tests {
         assert_eq!(
             parse_sha256_from_text(txt, "RustPDF-Setup-6.2.0-x64.exe").as_deref(),
             Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+        );
+    }
+
+    #[test]
+    #[ignore = "live network check against radz1020/rust-pdf releases"]
+    fn live_github_release_check_works() {
+        let rel = fetch_latest_github_release(DEFAULT_UPDATE_REPO, false)
+            .expect("Live WinHTTP fetch_latest_github_release failed");
+        println!(
+            "LIVE RELEASE OK: v{} | asset={} ({} bytes) | sha256={:?}",
+            rel.version, rel.asset_name, rel.asset_size, rel.expected_sha256
+        );
+        assert!(!rel.version.is_empty());
+        assert!(rel.asset_name.ends_with(".exe"));
+        assert!(
+            rel.expected_sha256.is_some(),
+            "Expected SHA256SUMS.txt to be fetched from GitHub Release"
         );
     }
 }

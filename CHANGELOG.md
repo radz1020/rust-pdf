@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.1
+- Fixed in-app Software Updates failing to connect by switching to native Windows WinHTTP (TLS 1.3 + automatic system proxy and redirects).
+- Updated header and status bar version labels to display the live version dynamically.
+
 ## 6.2.0
 - Added in-app Software Updates with live download progress and silent auto-restart.
 - Added automated release packaging and SHA-256 verification.
