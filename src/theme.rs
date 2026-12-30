@@ -246,6 +246,12 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
         Visuals::light()
     };
     visuals.window_fill = p.window_fill;
+    visuals.extreme_bg_color = if p.is_dark {
+        p.tab_bar
+    } else {
+        Color32::from_rgb(241, 244, 249)
+    };
+    visuals.faint_bg_color = p.card_row_bg;
     visuals.window_corner_radius = egui::CornerRadius::same(12);
     visuals.window_stroke = Stroke::new(1.0, p.border);
     visuals.window_shadow = egui::Shadow {
@@ -261,8 +267,10 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
         color: Color32::from_black_alpha(if p.is_dark { 110 } else { 30 }),
     };
     visuals.panel_fill = p.ribbon_bar;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.border.gamma_multiply(0.85));
     visuals.widgets.inactive.weak_bg_fill = p.widget_fill;
     visuals.widgets.inactive.bg_fill = p.widget_fill;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, p.border.gamma_multiply(0.6));
     visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(7);
     visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(7);
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, p.accent_soft);
@@ -273,4 +281,18 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     visuals.hyperlink_color = p.accent_soft;
     visuals.override_text_color = Some(p.text_color);
     ctx.set_visuals(visuals);
+
+    // Polished modern spacing across menus, buttons, and inputs
+    let egui_theme = if p.is_dark {
+        egui::Theme::Dark
+    } else {
+        egui::Theme::Light
+    };
+    ctx.style_mut_of(egui_theme, |style| {
+        style.spacing.button_padding = egui::Vec2::new(9.0, 4.5);
+        style.spacing.menu_margin = egui::Margin::same(8);
+        style.spacing.menu_spacing = 4.0;
+        style.spacing.item_spacing = egui::Vec2::new(7.0, 5.0);
+        style.spacing.combo_height = 280.0;
+    });
 }

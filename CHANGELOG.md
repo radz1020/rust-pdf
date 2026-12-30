@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.4.0
+- Smooth GPU ribbon mesh engine for Pro Pen, Marker, Highlighter, and Fountain strokes (no more jagged sawtooth edges or double-darkened overlap blotches).
+- Made Active Recall Study Tape 100% opaque with auto-contrast PEEK pill text so hidden answers stay completely hidden.
+- Redesigned the Right Study Dock with segmented vector-icon tabs, elevated cards, themed input surfaces (no harsh black boxes), and 1-click auto-fix for backwards-exported PowerPoint PDF text.
+- Upgraded the bottom status bar with active tool pill badges, stat chips, and an animated Pomodoro timer pill.
+- Replaced folded sticky note badges, toolbar steppers (`< > - +`), menu carets (`▾`), and arrows (`→`) with crisp vector icons and refined spacing.
+
 ## 6.3.0
 - Redesigned the UI with crisp GPU-drawn vector icons across the top bars, left activity rail, floating selection bar, and Welcome screen.
 - Added smooth micro-animations (150-200ms hover transitions, animated left-rail active indicator, sliding text-selection quick bar, and animated toast notifications).

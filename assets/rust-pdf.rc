@@ -1,8 +1,8 @@
 1 ICON "rust-pdf.ico"
 
 1 VERSIONINFO
-FILEVERSION 6,3,0,0
-PRODUCTVERSION 6,3,0,0
+FILEVERSION 6,4,0,0
+PRODUCTVERSION 6,4,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -14,12 +14,12 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "CompanyName", "Rust PDF"
-      VALUE "FileDescription", "Rust PDF 6.3 Studio - Native PDF, Vector Icons, Animations & Study Suite"
-      VALUE "FileVersion", "6.3.0.0"
+      VALUE "FileDescription", "Rust PDF 6.4 Studio - Smooth Ink Mesh, Redesigned Study Dock & Studio Polish"
+      VALUE "FileVersion", "6.4.0.0"
       VALUE "InternalName", "RustPDF.exe"
       VALUE "OriginalFilename", "RustPDF.exe"
       VALUE "ProductName", "Rust PDF"
-      VALUE "ProductVersion", "6.3.0.0"
+      VALUE "ProductVersion", "6.4.0.0"
     END
   END
   BLOCK "VarFileInfo"

@@ -774,3 +774,84 @@ pub(crate) fn winhttp_request(
     let bytes = winhttp_request_bytes(host, port, https, method, path, body, extra_headers)?;
     String::from_utf8(bytes).map_err(|e| format!("Invalid UTF-8 response: {e}"))
 }
+
+fn english_word_score(text: &str) -> usize {
+    const COMMON: &[&str] = &[
+        "the", "and", "of", "to", "in", "is", "for", "that", "with", "as", "on", "are", "be",
+        "by", "or", "from", "this", "an", "it", "not", "can", "will", "which", "their", "more",
+        "well", "being", "body", "health", "mental", "social", "physical", "emotional", "proper",
+        "process", "people", "education", "personal", "values", "purpose", "meaning", "society",
+        "within", "effectively", "interact", "function", "functioning", "psychological", "beliefs",
+        "spiritual", "skills", "knowledge", "attitudes", "behavior", "disease", "medical", "study",
+    ];
+    let mut score = 0usize;
+    for raw in text.split(|c: char| !c.is_ascii_alphabetic()) {
+        let w = raw.to_ascii_lowercase();
+        if w.len() < 2 {
+            continue;
+        }
+        if COMMON.contains(&w.as_str()) {
+            score += 4;
+        } else if w.ends_with("ing")
+            || w.ends_with("tion")
+            || w.ends_with("ment")
+            || w.ends_with("ness")
+            || w.ends_with("able")
+            || w.ends_with("ical")
+            || w.ends_with("ive")
+            || w.ends_with("ly")
+        {
+            score += 2;
+        }
+    }
+    score
+}
+
+/// Reverses each Latin line of backwards-exported PDF text (common in RTL PowerPoint exports).
+pub fn fix_reversed_latin_text(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || contains_arabic(trimmed) {
+                return line.to_string();
+            }
+            trimmed.chars().rev().collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Detects backwards-character Latin snippets like `"ydob eht fo gninoitcnuf reporP"`.
+pub fn looks_reversed_latin(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.len() < 5 || contains_arabic(trimmed) {
+        return false;
+    }
+    let latin_count = trimmed.chars().filter(|c| c.is_ascii_alphabetic()).count();
+    if latin_count < 4 {
+        return false;
+    }
+    let fwd = english_word_score(trimmed);
+    let rev_text = fix_reversed_latin_text(trimmed);
+    let rev = english_word_score(&rev_text);
+    let starts_punct_ends_cap = (trimmed.starts_with('.') || trimmed.starts_with('-'))
+        && trimmed
+            .chars()
+            .rev()
+            .find(|c| c.is_ascii_alphabetic())
+            .is_some_and(|c| c.is_ascii_uppercase());
+    rev > fwd + 1 || (rev > fwd && starts_punct_ends_cap)
+}
+
+#[cfg(test)]
+mod reversed_tests {
+    use super::*;
+
+    #[test]
+    fn detects_and_fixes_reversed_pdf_english() {
+        let broken = "ydob eht fo gninoitcnuf reporP";
+        assert!(looks_reversed_latin(broken));
+        assert_eq!(fix_reversed_latin_text(broken), "Proper functioning of the body");
+        assert!(!looks_reversed_latin("Proper functioning of the body"));
+    }
+}

@@ -2337,10 +2337,15 @@ impl RustPdfApp {
                         {
                             let tab = &mut self.tabs[self.active_tab];
                             let page_count = tab.pages.len();
-                            if ui
-                                .add_enabled(tab.current_page > 0, studio_icon_btn("<"))
-                                .on_hover_text("Previous page")
-                                .clicked()
+                            if icons::mini_icon_btn(
+                                ui,
+                                "tb_prev_page",
+                                Icon::ChevronLeft,
+                                tab.current_page > 0,
+                                pal.accent,
+                            )
+                            .on_hover_text("Previous page")
+                            .clicked()
                             {
                                 tab.jump_to_page(tab.current_page - 1);
                             }
@@ -2362,39 +2367,47 @@ impl RustPdfApp {
                             }
                             ui.label(
                                 RichText::new(format!("/ {page_count}"))
-                                    .size(11.8)
+                                    .size(11.6)
                                     .color(ui.visuals().weak_text_color()),
                             );
-                            if ui
-                                .add_enabled(
-                                    page_count > 0 && tab.current_page + 1 < page_count,
-                                    studio_icon_btn(">"),
-                                )
-                                .on_hover_text("Next page")
-                                .clicked()
+                            if icons::mini_icon_btn(
+                                ui,
+                                "tb_next_page",
+                                Icon::ChevronRight,
+                                page_count > 0 && tab.current_page + 1 < page_count,
+                                pal.accent,
+                            )
+                            .on_hover_text("Next page")
+                            .clicked()
                             {
                                 tab.jump_to_page(tab.current_page + 1);
                             }
 
                             ui.separator();
 
-                            if ui.add(studio_icon_btn("-")).clicked() {
+                            if icons::mini_icon_btn(ui, "tb_zoom_out", Icon::Minus, true, pal.accent)
+                                .on_hover_text("Zoom out (Ctrl+-)")
+                                .clicked()
+                            {
                                 zoom_delta = Some(1.0 / 1.15);
                             }
                             let pct = (tab
                                 .effective_zoom(self.last_viewport_size, self.config.view_mode)
                                 * 100.0)
                                 .round() as i32;
-                            ui.label(RichText::new(format!("{pct}%")).size(11.8).monospace());
-                            if ui.add(studio_icon_btn("+")).clicked() {
+                            ui.label(RichText::new(format!("{pct}%")).size(11.6).monospace());
+                            if icons::mini_icon_btn(ui, "tb_zoom_in", Icon::Plus, true, pal.accent)
+                                .on_hover_text("Zoom in (Ctrl++)")
+                                .clicked()
+                            {
                                 zoom_delta = Some(1.15);
                             }
                         }
 
                         ui.separator();
 
-                        // Center: 4 Clean Grouped Dropdown Menus (Zero Clutter!)
-                        ui.menu_button(RichText::new("View v").size(12.0), |ui| {
+                        // Center: 4 Clean Grouped Dropdown Menus with crisp GPU ChevronDown carets!
+                        studio_menu_btn(ui, "View", |ui| {
                             ui.set_min_width(210.0);
                             ui.label(RichText::new("Fit & Layout").size(11.0).strong().color(pal.accent_soft));
                             if ui.button("Fit Width (W)").clicked() {
@@ -2484,7 +2497,7 @@ impl RustPdfApp {
                             }
                         });
 
-                        ui.menu_button(RichText::new("Pages v").size(12.0), |ui| {
+                        studio_menu_btn(ui, "Pages", |ui| {
                             ui.set_min_width(210.0);
                             let tab = &mut self.tabs[self.active_tab];
                             let doc_id = tab.id;
@@ -2552,7 +2565,7 @@ impl RustPdfApp {
                             }
                         });
 
-                        ui.menu_button(RichText::new("Edit & Sign v").size(12.0), |ui| {
+                        studio_menu_btn(ui, "Edit & Sign", |ui| {
                             ui.set_min_width(210.0);
                             if ui.button("Edit Existing PDF Text").clicked() {
                                 self.active_tool = ActiveTool::EditText;
@@ -2628,7 +2641,7 @@ impl RustPdfApp {
                             }
                         });
 
-                        ui.menu_button(RichText::new("Tools v").size(12.0), |ui| {
+                        studio_menu_btn(ui, "Tools", |ui| {
                             ui.set_min_width(230.0);
                             ui.label(RichText::new("Student & Research").size(11.0).strong().color(pal.accent_soft));
                             if ui.button("Search Course Folder (All PDFs)...").clicked() {
@@ -2697,7 +2710,7 @@ impl RustPdfApp {
                             }
                             ui.separator();
                             ui.label(RichText::new("Extract, Measure & Compare").size(11.0).strong().color(pal.accent_soft));
-                            if ui.button("Table -> CSV / Excel Extractor").clicked() {
+                            if ui.button("Table → CSV / Excel Extractor").clicked() {
                                 self.active_tool = ActiveTool::TableExtract;
                                 ui.close();
                             }
@@ -2735,7 +2748,7 @@ impl RustPdfApp {
                                 self.batch_dialog.open = true;
                                 ui.close();
                             }
-                            if ui.button("Images -> PDF...").clicked() {
+                            if ui.button("Images → PDF...").clicked() {
                                 images_to_pdf_clicked = true;
                                 ui.close();
                             }
@@ -4123,42 +4136,100 @@ impl RustPdfApp {
         let mut apply_redactions_cmd: Option<WorkerCmd> = None;
 
         egui::Panel::bottom("status_bar")
-            .exact_size(26.0)
+            .exact_size(30.0)
             .frame(
                 Frame::new()
                     .fill(bg)
-                    .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.6)))
+                    .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.65)))
                     .inner_margin(Margin::symmetric(12, 4)),
             )
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     if let Some(tab) = self.tabs.get_mut(self.active_tab) {
-                        let tool_hint = match &self.active_tool {
-                            ActiveTool::Select => "A: Annotate Dock  |  Hold Z: Loupe  |  Ctrl+K: Palette  |  Ctrl+V: Paste Img",
-                            ActiveTool::Hand => "Hand Pan (Esc to exit)",
-                            ActiveTool::EditText => "Edit PDF Text — click any outlined text block",
-                            ActiveTool::Highlight => "Highlight — drag over text",
-                            ActiveTool::Underline => "Underline — drag over text",
-                            ActiveTool::Strikeout => "Strikeout — drag over text",
-                            ActiveTool::Ink => "Pro Pen — draw freehand (adjust Pen Type, Color, Width & Opacity in dock)",
-                            ActiveTool::StudyTape => "Study Tape — drag over answers/formulas; click any tape to peek!",
-                            ActiveTool::VoiceNote => "Voice Note — click anywhere on a PDF page to record & pin audio",
-                            ActiveTool::TextBox => "Text Box — click page to place",
-                            ActiveTool::StickyNote => "Sticky Note — click page to place",
-                            ActiveTool::Shape(ShapeKind::Rectangle) => "Rectangle — drag",
-                            ActiveTool::Shape(ShapeKind::Line) => "Line — drag",
-                            ActiveTool::Shape(ShapeKind::Arrow) => "Arrow — drag",
-                            ActiveTool::PlaceStamp(_) => "Click page to place Signature/Stamp (Esc to cancel)",
-                            ActiveTool::PlaceQr { .. } => "Click page to place QR Stamp (Esc to cancel)",
-                            ActiveTool::PlaceImage { .. } => "Click page to place Image (Esc to cancel)",
-                            ActiveTool::TableExtract => "Table->CSV — drag around any table to copy for Excel",
-                            ActiveTool::Measure => "Measure — drag between 2 points",
-                            ActiveTool::Redact => "True Redact — drag over sensitive info, then click Apply",
-                            ActiveTool::Snapshot => "Snapshot — drag rectangle to copy 250-DPI image",
+                        let (tool_name, tool_desc) = match &self.active_tool {
+                            ActiveTool::Select => ("Select", "A: Annotate  ·  Hold Z: Loupe  ·  Ctrl+K: Palette"),
+                            ActiveTool::Hand => ("Hand Pan", "Drag to pan  ·  Esc to exit"),
+                            ActiveTool::EditText => ("Edit Text", "Click any outlined text block to edit"),
+                            ActiveTool::Highlight => ("Highlight", "Drag over text to highlight"),
+                            ActiveTool::Underline => ("Underline", "Drag over text to underline"),
+                            ActiveTool::Strikeout => ("Strikeout", "Drag over text to strike out"),
+                            ActiveTool::Ink => ("Pro Pen", "Draw freehand  ·  Customize in Annotate dock"),
+                            ActiveTool::StudyTape => ("Study Tape", "Drag over answers  ·  Click tape to peek"),
+                            ActiveTool::VoiceNote => ("Voice Note", "Click page to record & pin audio"),
+                            ActiveTool::TextBox => ("Text Box", "Click page to place text"),
+                            ActiveTool::StickyNote => ("Sticky Note", "Click page to pin note"),
+                            ActiveTool::Shape(ShapeKind::Rectangle) => ("Rectangle", "Drag to draw box"),
+                            ActiveTool::Shape(ShapeKind::Line) => ("Line", "Drag to draw line"),
+                            ActiveTool::Shape(ShapeKind::Arrow) => ("Arrow", "Drag to draw arrow"),
+                            ActiveTool::PlaceStamp(_) => ("Stamp", "Click page to place  ·  Esc to cancel"),
+                            ActiveTool::PlaceQr { .. } => ("QR Stamp", "Click page to place  ·  Esc to cancel"),
+                            ActiveTool::PlaceImage { .. } => ("Image", "Click page to place  ·  Esc to cancel"),
+                            ActiveTool::TableExtract => ("Table → CSV", "Drag around table to copy for Excel"),
+                            ActiveTool::Measure => ("Measure", "Drag between two points"),
+                            ActiveTool::Redact => ("Redact", "Drag over sensitive info, then Apply"),
+                            ActiveTool::Snapshot => ("Snapshot", "Drag area to copy 250-DPI PNG"),
                         };
+
+                        let is_special_tool = !matches!(self.active_tool, ActiveTool::Select);
+                        let chip_resp = Frame::new()
+                            .fill(if is_special_tool {
+                                pal.accent.gamma_multiply(0.18)
+                            } else {
+                                pal.card_row_bg.gamma_multiply(0.75)
+                            })
+                            .stroke(Stroke::new(
+                                1.0,
+                                if is_special_tool {
+                                    pal.accent.gamma_multiply(0.55)
+                                } else {
+                                    pal.border.gamma_multiply(0.6)
+                                },
+                            ))
+                            .corner_radius(CornerRadius::same(99))
+                            .inner_margin(Margin::symmetric(8, 2))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 5.0;
+                                    let (dot_r, _) =
+                                        ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
+                                    ui.painter().circle_filled(
+                                        dot_r.center(),
+                                        3.0,
+                                        if is_special_tool {
+                                            pal.accent
+                                        } else {
+                                            Color32::from_rgb(16, 185, 129)
+                                        },
+                                    );
+                                    ui.label(
+                                        RichText::new(tool_name)
+                                            .size(10.6)
+                                            .strong()
+                                            .color(if is_special_tool {
+                                                pal.accent_soft
+                                            } else {
+                                                ui.visuals().text_color()
+                                            }),
+                                    );
+                                });
+                            })
+                            .response
+                            .interact(Sense::click());
+                        if is_special_tool {
+                            if chip_resp.hovered() {
+                                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                            }
+                            if chip_resp
+                                .on_hover_text("Click or press Esc to return to Select tool")
+                                .clicked()
+                            {
+                                self.active_tool = ActiveTool::Select;
+                            }
+                        }
+                        ui.add_space(4.0);
                         ui.label(
-                            RichText::new(tool_hint)
-                                .size(11.0)
+                            RichText::new(tool_desc)
+                                .size(10.8)
                                 .color(ui.visuals().weak_text_color()),
                         );
 
@@ -4172,12 +4243,12 @@ impl RustPdfApp {
                                 .add(
                                     egui::Button::new(
                                         RichText::new(format!("Apply Redactions ({redact_count})"))
-                                            .size(10.8)
+                                            .size(10.6)
                                             .strong()
                                             .color(Color32::WHITE),
                                     )
                                     .fill(Color32::from_rgb(220, 38, 38))
-                                    .corner_radius(CornerRadius::same(4)),
+                                    .corner_radius(CornerRadius::same(6)),
                                 )
                                 .clicked()
                             {
@@ -4216,7 +4287,7 @@ impl RustPdfApp {
                         }
 
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 10.0;
+                            ui.spacing_mut().item_spacing.x = 6.0;
                             let pomo_label = if self.pomodoro_running {
                                 if let Some(end) = self.pomodoro_end {
                                     let now = Instant::now();
@@ -4239,21 +4310,16 @@ impl RustPdfApp {
                                 self.config.study_minutes_today,
                                 self.config.pages_read_today
                             );
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(pomo_label)
-                                            .size(11.0)
-                                            .color(if self.pomodoro_running {
-                                                pal.accent_soft
-                                            } else {
-                                                ui.visuals().weak_text_color()
-                                            }),
-                                    )
-                                    .frame(false),
-                                )
-                                .on_hover_text(stats_tip)
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "sb_pomo",
+                                Icon::Clock,
+                                &pomo_label,
+                                self.pomodoro_running,
+                                pal.accent,
+                            )
+                            .on_hover_text(stats_tip)
+                            .clicked()
                             {
                                 if self.pomodoro_running {
                                     self.pomodoro_running = false;
@@ -4265,36 +4331,40 @@ impl RustPdfApp {
                                 }
                             }
 
+                            let stat_chip = |ui: &mut egui::Ui, text: String| {
+                                Frame::new()
+                                    .fill(pal.card_row_bg.gamma_multiply(0.65))
+                                    .corner_radius(CornerRadius::same(6))
+                                    .inner_margin(Margin::symmetric(7, 2))
+                                    .show(ui, |ui| {
+                                        ui.label(
+                                            RichText::new(text)
+                                                .size(10.5)
+                                                .color(ui.visuals().weak_text_color()),
+                                        );
+                                    });
+                            };
+
                             if !tab.pages.is_empty() {
                                 let rem_pages =
                                     tab.pages.len().saturating_sub(tab.current_page + 1);
                                 let est_min = ((rem_pages as f32) * 1.4).ceil() as usize;
-                                ui.label(
-                                    RichText::new(if rem_pages == 0 {
+                                stat_chip(
+                                    ui,
+                                    if rem_pages == 0 {
                                         "Last page".to_string()
                                     } else {
                                         format!("~{est_min} min left")
-                                    })
-                                    .size(11.0)
-                                    .color(ui.visuals().weak_text_color()),
+                                    },
                                 );
                             }
                             if let Some(sz) = tab.pages.get(tab.current_page) {
-                                ui.label(
-                                    RichText::new(format!(
-                                        "{:.1} × {:.1} in",
-                                        sz.width / 72.0,
-                                        sz.height / 72.0
-                                    ))
-                                    .size(11.0)
-                                    .color(ui.visuals().weak_text_color()),
+                                stat_chip(
+                                    ui,
+                                    format!("{:.1} × {:.1} in", sz.width / 72.0, sz.height / 72.0),
                                 );
                             }
-                            ui.label(
-                                RichText::new(format_bytes(tab.file_size))
-                                    .size(11.0)
-                                    .color(ui.visuals().weak_text_color()),
-                            );
+                            stat_chip(ui, format_bytes(tab.file_size));
                         });
                     } else {
                         ui.label(
@@ -8535,6 +8605,133 @@ fn image_stamp_key(png_bytes: &[u8], width: usize, height: usize) -> u64 {
     h
 }
 
+/// Resamples noisy mouse points and applies Chaikin corner-cutting for silky-smooth ink curves.
+fn smooth_ink_points(pts: &[Pos2], min_dist: f32) -> Vec<Pos2> {
+    if pts.len() < 3 {
+        return pts.to_vec();
+    }
+    let mut filtered = Vec::with_capacity(pts.len());
+    filtered.push(pts[0]);
+    for &p in &pts[1..pts.len() - 1] {
+        if (*filtered.last().unwrap() - p).length() >= min_dist {
+            filtered.push(p);
+        }
+    }
+    let last = *pts.last().unwrap();
+    if (*filtered.last().unwrap() - last).length() > 0.25 {
+        filtered.push(last);
+    }
+    if filtered.len() < 3 {
+        return filtered;
+    }
+    // 2 Chaikin smoothing passes
+    let mut cur = filtered;
+    for _ in 0..2 {
+        let mut next = Vec::with_capacity(cur.len() * 2);
+        next.push(cur[0]);
+        for w in cur.windows(2) {
+            let p0 = w[0];
+            let p1 = w[1];
+            next.push(Pos2::new(p0.x * 0.75 + p1.x * 0.25, p0.y * 0.75 + p1.y * 0.25));
+            next.push(Pos2::new(p0.x * 0.25 + p1.x * 0.75, p0.y * 0.25 + p1.y * 0.75));
+        }
+        next.push(*cur.last().unwrap());
+        cur = next;
+    }
+    cur
+}
+
+/// Paints a single continuous smooth triangle-strip GPU ribbon with rounded endcaps (zero sawtooth & zero overlap seams!).
+fn paint_smooth_ribbon(
+    painter: &egui::Painter,
+    pts: &[Pos2],
+    half_widths: &[f32],
+    col: Color32,
+) {
+    if pts.len() < 2 || pts.len() != half_widths.len() {
+        return;
+    }
+    let n = pts.len();
+    let mut mesh = egui::Mesh::default();
+
+    let push_v = |m: &mut egui::Mesh, pos: Pos2| -> u32 {
+        let idx = m.vertices.len() as u32;
+        m.vertices.push(egui::epaint::Vertex {
+            pos,
+            uv: egui::epaint::WHITE_UV,
+            color: col,
+        });
+        idx
+    };
+
+    let mut left_idx = Vec::with_capacity(n);
+    let mut right_idx = Vec::with_capacity(n);
+
+    for i in 0..n {
+        let dir = if i == 0 {
+            pts[1] - pts[0]
+        } else if i + 1 == n {
+            pts[n - 1] - pts[n - 2]
+        } else {
+            let d0 = (pts[i] - pts[i - 1]).normalized();
+            let d1 = (pts[i + 1] - pts[i]).normalized();
+            let sum = d0 + d1;
+            if sum.length_sq() > 1e-4 { sum } else { d1 }
+        };
+        let len = dir.length();
+        let tangent = if len > 1e-4 { dir / len } else { Vec2::X };
+        let normal = Vec2::new(-tangent.y, tangent.x);
+        let hw = half_widths[i];
+        left_idx.push(push_v(&mut mesh, pts[i] + normal * hw));
+        right_idx.push(push_v(&mut mesh, pts[i] - normal * hw));
+    }
+
+    for i in 0..(n - 1) {
+        let l0 = left_idx[i];
+        let r0 = right_idx[i];
+        let l1 = left_idx[i + 1];
+        let r1 = right_idx[i + 1];
+        mesh.indices.extend_from_slice(&[l0, r0, l1, r0, r1, l1]);
+    }
+
+    // Smooth semicircle start & end caps (seamless with the ribbon, no double-alpha blob!)
+    let add_cap = |m: &mut egui::Mesh, center: Pos2, dir_out: Vec2, radius: f32| {
+        if radius < 0.8 {
+            return;
+        }
+        let base_angle = dir_out.y.atan2(dir_out.x);
+        let center_i = m.vertices.len() as u32;
+        m.vertices.push(egui::epaint::Vertex {
+            pos: center,
+            uv: egui::epaint::WHITE_UV,
+            color: col,
+        });
+        let steps = 8usize;
+        let mut rim = Vec::with_capacity(steps + 1);
+        for s in 0..=steps {
+            let a = base_angle - std::f32::consts::FRAC_PI_2
+                + (s as f32 / steps as f32) * std::f32::consts::PI;
+            let idx = m.vertices.len() as u32;
+            m.vertices.push(egui::epaint::Vertex {
+                pos: Pos2::new(center.x + a.cos() * radius, center.y + a.sin() * radius),
+                uv: egui::epaint::WHITE_UV,
+                color: col,
+            });
+            rim.push(idx);
+        }
+        for s in 0..steps {
+            m.indices.extend_from_slice(&[center_i, rim[s], rim[s + 1]]);
+        }
+    };
+
+    let d_start = (pts[0] - pts[1]).normalized();
+    let d_end = (pts[n - 1] - pts[n - 2]).normalized();
+    add_cap(&mut mesh, pts[0], d_start, half_widths[0]);
+    add_cap(&mut mesh, pts[n - 1], d_end, half_widths[n - 1]);
+
+    painter.add(egui::Shape::mesh(mesh));
+}
+
 fn draw_ink_stroke(
     painter: &egui::Painter,
     pts: &[Pos2],
@@ -8545,21 +8742,35 @@ fn draw_ink_stroke(
     if pts.len() < 2 {
         return;
     }
+    let smooth = smooth_ink_points(pts, 2.8);
+    if smooth.len() < 2 {
+        return;
+    }
     match pen_kind {
         PenKind::Ballpoint => {
             let col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]);
-            painter.add(egui::Shape::line(pts.to_vec(), Stroke::new(width_pt, col)));
+            let hw = vec![(width_pt * 0.5).max(0.6); smooth.len()];
+            paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Fountain => {
-            // Calligraphy nib: thick vertical/diagonal downstrokes, crisp thin horizontal strokes!
+            // Smooth continuous calligraphy nib ribbon (thick downstrokes, crisp thin cross-strokes, zero gaps!)
             let col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]);
-            for w in pts.windows(2) {
-                let d = w[1] - w[0];
+            let mut hws = Vec::with_capacity(smooth.len());
+            let mut prev_hw = width_pt * 0.45;
+            for i in 0..smooth.len() {
+                let d = if i + 1 < smooth.len() {
+                    smooth[i + 1] - smooth[i]
+                } else {
+                    smooth[i] - smooth[i - 1]
+                };
                 let len = d.length().max(0.1);
                 let vert_ratio = (d.y.abs() / len).clamp(0.0, 1.0);
-                let seg_w = (width_pt * (0.45 + 1.05 * vert_ratio)).max(0.9);
-                painter.line_segment([w[0], w[1]], Stroke::new(seg_w, col));
+                let target = (width_pt * (0.28 + 0.52 * vert_ratio)).max(0.55);
+                let eased = prev_hw * 0.55 + target * 0.45;
+                prev_hw = eased;
+                hws.push(eased);
             }
+            paint_smooth_ribbon(painter, &smooth, &hws, col);
         }
         PenKind::Marker => {
             let col = Color32::from_rgba_unmultiplied(
@@ -8568,40 +8779,37 @@ fn draw_ink_stroke(
                 color[2],
                 color[3].min(220),
             );
-            painter.add(egui::Shape::line(
-                pts.to_vec(),
-                Stroke::new((width_pt * 1.65).max(3.0), col),
-            ));
+            let hw = vec![((width_pt * 1.65).max(3.5)) * 0.5; smooth.len()];
+            paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Highlighter => {
             let col = Color32::from_rgba_unmultiplied(
                 color[0],
                 color[1],
                 color[2],
-                color[3].min(110),
+                color[3].min(105),
             );
-            painter.add(egui::Shape::line(
-                pts.to_vec(),
-                Stroke::new((width_pt * 2.2).max(8.0), col),
-            ));
+            let hw = vec![((width_pt * 2.2).max(9.0)) * 0.5; smooth.len()];
+            paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Pencil => {
-            // Textured graphite look: crisp core + subtle offset soft grain
+            // Smooth graphite core + subtle soft grain pass
             let core_a = color[3].min(195);
-            let grain_a = (core_a as f32 * 0.38) as u8;
+            let grain_a = (core_a as f32 * 0.34) as u8;
             let core_col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], core_a);
             let grain_col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], grain_a);
-            let w = (width_pt * 0.85).max(0.9);
-            painter.add(egui::Shape::line(pts.to_vec(), Stroke::new(w, core_col)));
-            let shifted: Vec<Pos2> = pts
+            let hw = vec![((width_pt * 0.85).max(0.9)) * 0.5; smooth.len()];
+            paint_smooth_ribbon(painter, &smooth, &hw, core_col);
+            let shifted: Vec<Pos2> = smooth
                 .iter()
                 .enumerate()
                 .map(|(i, &p)| {
-                    let off = if i % 2 == 0 { 0.8 } else { -0.8 };
-                    Pos2::new(p.x + off, p.y - off * 0.6)
+                    let off = if i % 2 == 0 { 0.65 } else { -0.65 };
+                    Pos2::new(p.x + off, p.y - off * 0.5)
                 })
                 .collect();
-            painter.add(egui::Shape::line(shifted, Stroke::new(w * 0.7, grain_col)));
+            let ghw = vec![((width_pt * 0.6).max(0.6)) * 0.5; shifted.len()];
+            paint_smooth_ribbon(painter, &shifted, &ghw, grain_col);
         }
     }
 }
@@ -8691,24 +8899,39 @@ fn draw_page_annotations(
             }
             AnnotationItem::StickyNote { pos, color, .. } => {
                 let p = map_normalized_point(*pos, rotation_steps, page_rect);
-                let nr = Rect::from_center_size(p, Vec2::new(22.0, 22.0));
+                let nr = Rect::from_center_size(p, Vec2::new(24.0, 24.0));
+                let fill = Color32::from_rgb(color[0], color[1], color[2]);
+                let fold_col = icons::lerp_color(fill, Color32::BLACK, 0.24);
+                let ink_col = icons::lerp_color(fill, Color32::BLACK, 0.55);
+                // Soft drop shadow
                 painter.rect_filled(
-                    nr,
-                    CornerRadius::same(4),
-                    Color32::from_rgb(color[0], color[1], color[2]),
+                    nr.translate(Vec2::new(0.0, 2.0)),
+                    CornerRadius::same(5),
+                    Color32::from_black_alpha(55),
                 );
+                painter.rect_filled(nr, CornerRadius::same(5), fill);
+                // Folded top-right corner accent
+                let fold = vec![
+                    Pos2::new(nr.max.x - 6.5, nr.min.y),
+                    Pos2::new(nr.max.x, nr.min.y + 6.5),
+                    Pos2::new(nr.max.x - 6.5, nr.min.y + 6.5),
+                ];
+                painter.add(egui::Shape::convex_polygon(fold, fold_col, Stroke::NONE));
+                // Clean mini note lines
+                for (y_off, w_frac) in [(9.0, 0.52), (13.0, 0.56), (17.0, 0.36)] {
+                    painter.line_segment(
+                        [
+                            Pos2::new(nr.min.x + 5.0, nr.min.y + y_off),
+                            Pos2::new(nr.min.x + 5.0 + nr.width() * w_frac, nr.min.y + y_off),
+                        ],
+                        Stroke::new(1.5, ink_col),
+                    );
+                }
                 painter.rect_stroke(
                     nr,
-                    CornerRadius::same(4),
-                    Stroke::new(1.5, Color32::from_rgb(161, 98, 7)),
+                    CornerRadius::same(5),
+                    Stroke::new(1.0, fold_col),
                     egui::StrokeKind::Inside,
-                );
-                painter.text(
-                    nr.center(),
-                    egui::Align2::CENTER_CENTER,
-                    "N",
-                    FontId::proportional(12.0),
-                    Color32::from_rgb(66, 32, 6),
                 );
             }
             AnnotationItem::Shape {
@@ -8894,33 +9117,61 @@ fn draw_page_annotations(
                 if *revealed {
                     painter.rect_filled(
                         sr,
-                        CornerRadius::same(3),
-                        Color32::from_rgba_unmultiplied(color[0], color[1], color[2], 32),
+                        CornerRadius::same(5),
+                        Color32::from_rgba_unmultiplied(color[0], color[1], color[2], 24),
                     );
                     painter.rect_stroke(
                         sr,
-                        CornerRadius::same(3),
-                        Stroke::new(1.5, col),
+                        CornerRadius::same(5),
+                        Stroke::new(1.5, col.gamma_multiply(0.8)),
                         egui::StrokeKind::Inside,
                     );
                 } else {
+                    // 100% opaque Study Tape so answers underneath are completely hidden!
                     painter.rect_filled(
-                        sr,
-                        CornerRadius::same(3),
-                        Color32::from_rgba_unmultiplied(color[0], color[1], color[2], 242),
+                        sr.translate(Vec2::new(0.0, 1.5)),
+                        CornerRadius::same(6),
+                        Color32::from_black_alpha(45),
                     );
+                    painter.rect_filled(sr, CornerRadius::same(6), col);
+                    // Subtle glossy top highlight strip
+                    let hi = Rect::from_min_max(
+                        sr.min,
+                        Pos2::new(sr.max.x, (sr.min.y + sr.height() * 0.28).min(sr.max.y)),
+                    );
+                    painter.rect_filled(hi, CornerRadius::same(6), Color32::from_white_alpha(26));
                     painter.rect_stroke(
                         sr,
-                        CornerRadius::same(3),
-                        Stroke::new(1.2, Color32::from_black_alpha(70)),
+                        CornerRadius::same(6),
+                        Stroke::new(1.1, icons::lerp_color(col, Color32::BLACK, 0.22)),
                         egui::StrokeKind::Inside,
                     );
+                    // Auto-contrast pill text (white on rich dark/purple/blue colors, dark on bright yellow)
+                    let luma = 0.299 * color[0] as f32 + 0.587 * color[1] as f32 + 0.114 * color[2] as f32;
+                    let text_col = if luma > 180.0 {
+                        Color32::from_rgb(24, 24, 30)
+                    } else {
+                        Color32::WHITE
+                    };
+                    let pill_bg = if luma > 180.0 {
+                        Color32::from_black_alpha(28)
+                    } else {
+                        Color32::from_black_alpha(48)
+                    };
+                    let font_sz = (sr.height() * 0.42).clamp(9.0, 12.5);
+                    if sr.width() >= 48.0 && sr.height() >= 18.0 {
+                        let pill_r = Rect::from_center_size(
+                            sr.center(),
+                            Vec2::new((font_sz * 4.4).min(sr.width() - 8.0), (font_sz + 6.0).min(sr.height() - 4.0)),
+                        );
+                        painter.rect_filled(pill_r, CornerRadius::same(99), pill_bg);
+                    }
                     painter.text(
                         sr.center(),
                         egui::Align2::CENTER_CENTER,
                         "PEEK",
-                        FontId::proportional((sr.height() * 0.45).clamp(8.5, 13.0)),
-                        Color32::from_rgb(18, 20, 26),
+                        FontId::proportional(font_sz),
+                        text_col,
                     );
                 }
             }
@@ -9132,6 +9383,32 @@ fn paper_placeholder_color(theme: PaperTheme) -> Color32 {
         PaperTheme::Night => Color32::from_rgb(26, 28, 34),
         PaperTheme::Amoled => Color32::from_rgb(8, 9, 12),
         PaperTheme::AmberNight => Color32::from_rgb(13, 17, 23),
+    }
+}
+
+fn studio_menu_btn(
+    ui: &mut egui::Ui,
+    label: &str,
+    add_contents: impl FnOnce(&mut egui::Ui),
+) {
+    let resp = ui.menu_button(RichText::new(format!("{label}   ")).size(12.0), add_contents);
+    let r = resp.response.rect;
+    let chev_rect = Rect::from_center_size(
+        Pos2::new(r.max.x - 10.0, r.center().y + 0.5),
+        Vec2::splat(10.5),
+    );
+    let col = if resp.response.hovered() || resp.inner.is_some() {
+        ui.visuals().text_color()
+    } else {
+        icons::lerp_color(
+            ui.visuals().text_color(),
+            ui.visuals().weak_text_color(),
+            0.35,
+        )
+    };
+    icons::paint_icon(ui.painter(), chev_rect, Icon::ChevronDown, col);
+    if resp.response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
 }
 

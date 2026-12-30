@@ -27,6 +27,11 @@ pub enum Icon {
     Document,
     ChevronLeft,
     ChevronRight,
+    ChevronDown,
+    Minus,
+    Plus,
+    Clock,
+    Flip,
     Close,
     Check,
 }
@@ -262,6 +267,30 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
         Icon::ChevronRight => {
             painter.line_segment([pt(6.0, 3.6), pt(10.4, 8.0)], stroke);
             painter.line_segment([pt(10.4, 8.0), pt(6.0, 12.4)], stroke);
+        }
+        Icon::ChevronDown => {
+            painter.line_segment([pt(4.0, 6.0), pt(8.0, 10.2)], stroke);
+            painter.line_segment([pt(8.0, 10.2), pt(12.0, 6.0)], stroke);
+        }
+        Icon::Minus => {
+            painter.line_segment([pt(4.0, 8.0), pt(12.0, 8.0)], stroke);
+        }
+        Icon::Plus => {
+            painter.line_segment([pt(8.0, 4.0), pt(8.0, 12.0)], stroke);
+            painter.line_segment([pt(4.0, 8.0), pt(12.0, 8.0)], stroke);
+        }
+        Icon::Clock => {
+            painter.circle_stroke(c, 5.2 * u, thin);
+            painter.line_segment([pt(8.0, 4.8), pt(8.0, 8.2)], stroke);
+            painter.line_segment([pt(8.0, 8.2), pt(10.6, 9.6)], stroke);
+        }
+        Icon::Flip => {
+            painter.line_segment([pt(3.0, 6.0), pt(13.0, 6.0)], stroke);
+            painter.line_segment([pt(10.2, 3.6), pt(13.0, 6.0)], stroke);
+            painter.line_segment([pt(10.2, 8.4), pt(13.0, 6.0)], stroke);
+            painter.line_segment([pt(13.0, 10.6), pt(3.0, 10.6)], stroke);
+            painter.line_segment([pt(5.8, 8.2), pt(3.0, 10.6)], stroke);
+            painter.line_segment([pt(5.8, 13.0), pt(3.0, 10.6)], stroke);
         }
         Icon::Close => {
             painter.line_segment([pt(4.2, 4.2), pt(11.8, 11.8)], stroke);
@@ -624,6 +653,45 @@ pub fn quick_bar_btn(
             tg,
             fg,
         );
+    }
+    resp
+}
+
+/// Compact animated square vector-icon button (for `<`, `>`, `-`, `+`, `×`).
+pub fn mini_icon_btn(
+    ui: &mut Ui,
+    id_salt: &str,
+    icon: Icon,
+    enabled: bool,
+    accent: Color32,
+) -> Response {
+    let size = Vec2::new(25.0, 25.0);
+    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let (rect, resp) = ui.allocate_exact_size(size, sense);
+    if enabled && resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let hover_t = ui.ctx().animate_bool_with_time(
+        ui.scope_id().with(id_salt).with("mhov"),
+        enabled && resp.hovered(),
+        0.14,
+    );
+    let idle_bg = ui.visuals().widgets.inactive.bg_fill.gamma_multiply(0.75);
+    let hover_bg = lerp_color(idle_bg, accent.gamma_multiply(0.28), hover_t);
+    let fg = if !enabled {
+        ui.visuals().weak_text_color().gamma_multiply(0.45)
+    } else {
+        lerp_color(ui.visuals().text_color(), accent, hover_t * 0.7)
+    };
+    if ui.is_rect_visible(rect) {
+        let stroke = if hover_t > 0.05 {
+            Stroke::new(1.0, accent.gamma_multiply(0.55 * hover_t))
+        } else {
+            Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color.gamma_multiply(0.5))
+        };
+        ui.painter()
+            .rect(rect, CornerRadius::same(6), hover_bg, stroke, StrokeKind::Inside);
+        paint_icon(ui.painter(), rect.shrink(5.5), icon, fg);
     }
     resp
 }

@@ -2,6 +2,7 @@ use crate::annotations::{
     BatchOp, CropMarginsPct, HeaderFooterSpec, NUpLayout, NotebookStyle, StampKind, WatermarkSpec,
 };
 use crate::audio;
+use crate::icons::{self, Icon};
 use crate::pdf_engine::{AuditReport, DocMetadata, DocStats, FormFieldInfo, FormFieldValue};
 use crate::state::{
     NamedWorkspace, SavedSignature, SavedSignatureKind, TranslateProvider, TranslateStyle,
@@ -2334,106 +2335,144 @@ pub fn show_study_dock(
         return;
     }
 
+    let pal = crate::theme::current_palette(ui.ctx());
+    let accent = pal.accent;
+
     egui::Panel::right("study_dock")
-        .default_size(345.0)
-        .size_range(280.0..=540.0)
+        .default_size(362.0)
+        .size_range(300.0..=560.0)
         .frame(
             Frame::new()
-                .fill(ui.visuals().window_fill)
-                .stroke(Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color))
-                .inner_margin(Margin::same(10)),
+                .fill(pal.window_fill)
+                .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.85)))
+                .inner_margin(Margin::same(12)),
         )
         .show(ui, |ui| {
-            // Header row with segmented tabs + close
+            // Sleek Segmented Pill Navigation Bar with Crisp Vector Icons
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                for (tab, label) in [
-                    (StudyDockTab::Translate, "Translate"),
-                    (StudyDockTab::Scratchpad, "Notes"),
-                    (StudyDockTab::Flashcards, "Cards"),
-                    (StudyDockTab::Dictionary, "Define"),
-                ] {
-                    let active = dock.tab == tab;
-                    let text = if active {
-                        RichText::new(label).size(11.8).strong().color(Color32::WHITE)
-                    } else {
-                        RichText::new(label).size(11.8)
-                    };
-                    let mut btn = egui::Button::new(text)
-                        .corner_radius(CornerRadius::same(6))
-                        .min_size(Vec2::new(0.0, 24.0));
-                    btn = if active {
-                        btn.fill(ui.visuals().selection.bg_fill)
-                    } else {
-                        btn.fill(Color32::TRANSPARENT)
-                    };
-                    if ui.add(btn).clicked() {
-                        dock.tab = tab;
-                    }
-                }
+                Frame::new()
+                    .fill(pal.tab_bar)
+                    .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.65)))
+                    .corner_radius(CornerRadius::same(9))
+                    .inner_margin(Margin::same(3))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            for (tab, icon, label) in [
+                                (StudyDockTab::Translate, Icon::Translate, "Translate"),
+                                (StudyDockTab::Scratchpad, Icon::Notes, "Notes"),
+                                (StudyDockTab::Flashcards, Icon::Card, "Cards"),
+                                (StudyDockTab::Dictionary, Icon::Sparkle, "Define"),
+                            ] {
+                                if icons::animated_icon_pill(
+                                    ui,
+                                    label,
+                                    icon,
+                                    label,
+                                    dock.tab == tab,
+                                    accent,
+                                )
+                                .clicked()
+                                {
+                                    dock.tab = tab;
+                                }
+                            }
+                        });
+                    });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("×").clicked() {
+                    if icons::mini_icon_btn(ui, "study_close", Icon::Close, true, accent)
+                        .on_hover_text("Close Study Dock")
+                        .clicked()
+                    {
                         dock.open = false;
                     }
                 });
             });
-            ui.separator();
+            ui.add_space(10.0);
 
             match dock.tab {
                 StudyDockTab::Translate => {
-                    ui.horizontal(|ui| {
-                        ui.label("To:");
-                        let cur_name = translator::language_name(&tr_cfg.target_lang);
-                        egui::ComboBox::from_id_salt("dock_translate_lang")
-                            .width(148.0)
-                            .selected_text(cur_name)
-                            .show_ui(ui, |ui| {
-                                for &(code, name) in translator::LANGUAGES {
-                                    if ui
-                                        .selectable_label(tr_cfg.target_lang == code, name)
-                                        .clicked()
-                                    {
-                                        tr_cfg.target_lang = code.to_string();
-                                        actions.push(DialogAction::SaveTranslatorConfig);
-                                        if !tr.source_text.trim().is_empty() {
-                                            actions.push(DialogAction::TranslateText(
-                                                tr.source_text.clone(),
-                                            ));
+                    // Top Target Language & Engine Bar Card
+                    Frame::new()
+                        .fill(pal.card_row_bg)
+                        .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.7)))
+                        .corner_radius(CornerRadius::same(10))
+                        .inner_margin(Margin::symmetric(10, 8))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new("To")
+                                        .size(11.4)
+                                        .strong()
+                                        .color(ui.visuals().weak_text_color()),
+                                );
+                                let cur_name = translator::language_name(&tr_cfg.target_lang);
+                                egui::ComboBox::from_id_salt("dock_translate_lang")
+                                    .width(146.0)
+                                    .selected_text(cur_name)
+                                    .show_ui(ui, |ui| {
+                                        for &(code, name) in translator::LANGUAGES {
+                                            if ui
+                                                .selectable_label(tr_cfg.target_lang == code, name)
+                                                .clicked()
+                                            {
+                                                tr_cfg.target_lang = code.to_string();
+                                                actions.push(DialogAction::SaveTranslatorConfig);
+                                                if !tr.source_text.trim().is_empty() {
+                                                    actions.push(DialogAction::TranslateText(
+                                                        tr.source_text.clone(),
+                                                    ));
+                                                }
+                                            }
                                         }
-                                    }
-                                }
+                                    });
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0;
+                                        if icons::animated_icon_pill(
+                                            ui,
+                                            "tr_ai_btn",
+                                            Icon::Sparkle,
+                                            "AI",
+                                            tr.show_settings,
+                                            accent,
+                                        )
+                                        .on_hover_text("Translation Engine & AI Style")
+                                        .clicked()
+                                        {
+                                            tr.show_settings = !tr.show_settings;
+                                        }
+                                        if has_doc
+                                            && icons::animated_primary_btn(
+                                                ui,
+                                                "tr_page_btn",
+                                                Icon::Document,
+                                                "Page",
+                                                accent,
+                                                Vec2::new(62.0, 25.0),
+                                            )
+                                            .on_hover_text("Translate the entire current PDF page")
+                                            .clicked()
+                                        {
+                                            actions.push(DialogAction::TranslateCurrentPage);
+                                        }
+                                    },
+                                );
                             });
-                        if has_doc
-                            && ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new("Page")
-                                            .size(11.8)
-                                            .strong()
-                                            .color(Color32::WHITE),
-                                    )
-                                    .fill(ui.visuals().selection.bg_fill),
-                                )
-                                .on_hover_text("Translate the entire current PDF page")
-                                .clicked()
-                        {
-                            actions.push(DialogAction::TranslateCurrentPage);
-                        }
-                        if ui.small_button("AI").on_hover_text("Translator engine settings (Online / Local Ollama)").clicked() {
-                            tr.show_settings = !tr.show_settings;
-                        }
-                    });
 
-                    if tr.show_settings {
-                        ui.add_space(4.0);
-                        Frame::new()
-                            .fill(ui.visuals().faint_bg_color)
-                            .corner_radius(CornerRadius::same(6))
-                            .inner_margin(Margin::same(8))
-                            .show(ui, |ui| {
-                                ui.label(RichText::new("Translation Engine").size(11.2).strong());
+                            if tr.show_settings {
+                                ui.add_space(6.0);
+                                ui.separator();
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new("Translation Engine")
+                                        .size(11.0)
+                                        .strong()
+                                        .color(pal.accent_soft),
+                                );
                                 egui::ComboBox::from_id_salt("tr_provider_combo")
-                                    .width(ui.available_width() - 8.0)
+                                    .width(ui.available_width() - 4.0)
                                     .selected_text(tr_cfg.provider.label())
                                     .show_ui(ui, |ui| {
                                         for p in [
@@ -2455,9 +2494,14 @@ pub fn show_study_dock(
 
                                 if tr_cfg.provider != TranslateProvider::SmartFree {
                                     ui.add_space(4.0);
-                                    ui.label(RichText::new("Translation Style").size(11.2).strong());
+                                    ui.label(
+                                        RichText::new("Translation Style")
+                                            .size(11.0)
+                                            .strong()
+                                            .color(pal.accent_soft),
+                                    );
                                     egui::ComboBox::from_id_salt("tr_style_combo")
-                                        .width(ui.available_width() - 8.0)
+                                        .width(ui.available_width() - 4.0)
                                         .selected_text(tr_cfg.style.label())
                                         .show_ui(ui, |ui| {
                                             for s in [
@@ -2486,17 +2530,17 @@ pub fn show_study_dock(
                                     TranslateProvider::SmartFree => {
                                         ui.label(
                                             RichText::new(
-                                                "Auto-reflows broken PDF lines into complete sentences before translating. For non-literal Medical/Academic AI Arabic, pick Gemini AI (free key).",
+                                                "Auto-reflows broken PDF lines into full sentences. For Medical/Academic AI Arabic, choose Gemini AI.",
                                             )
-                                            .size(10.8)
+                                            .size(10.6)
                                             .color(ui.visuals().weak_text_color()),
                                         );
                                     }
                                     TranslateProvider::Gemini => {
                                         ui.label(
                                             RichText::new("Free API key: aistudio.google.com/apikey")
-                                                .size(10.8)
-                                                .color(theme_accent(ui)),
+                                                .size(10.6)
+                                                .color(pal.accent_soft),
                                         );
                                         ui.horizontal(|ui| {
                                             ui.label("Key:");
@@ -2588,247 +2632,385 @@ pub fn show_study_dock(
                                         });
                                     }
                                 }
+                            }
+                        });
+
+                    ui.add_space(8.0);
+
+                    // Auto-detect backwards Latin text exported from RTL PowerPoint PDFs!
+                    if translator::looks_reversed_latin(&tr.source_text) {
+                        let amber = Color32::from_rgb(245, 158, 11);
+                        Frame::new()
+                            .fill(amber.gamma_multiply(0.14))
+                            .stroke(Stroke::new(1.0, amber.gamma_multiply(0.55)))
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::symmetric(10, 6))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new("Backwards PDF text detected")
+                                            .size(11.2)
+                                            .strong()
+                                            .color(amber),
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if icons::quick_bar_btn(
+                                                ui,
+                                                "tr_autofix_rev",
+                                                Icon::Flip,
+                                                "Fix & Translate",
+                                                true,
+                                                amber,
+                                            )
+                                            .clicked()
+                                            {
+                                                tr.source_text = translator::fix_reversed_latin_text(
+                                                    &tr.source_text,
+                                                );
+                                                actions.push(DialogAction::TranslateText(
+                                                    tr.source_text.clone(),
+                                                ));
+                                            }
+                                        },
+                                    );
+                                });
                             });
+                        ui.add_space(6.0);
                     }
 
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new(if let Some(det) = &tr.detected_lang {
-                            format!("Source (detected: {det})")
-                        } else {
-                            "Source Text".to_string()
-                        })
-                        .size(11.2)
-                        .color(ui.visuals().weak_text_color()),
-                    );
-                    egui::ScrollArea::vertical()
-                        .id_salt("dock_tr_src")
-                        .max_height(125.0)
+                    // Elevated Source Text Card
+                    Frame::new()
+                        .fill(pal.card_row_bg)
+                        .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.75)))
+                        .corner_radius(CornerRadius::same(10))
+                        .inner_margin(Margin::same(10))
                         .show(ui, |ui| {
-                            ui.add(
-                                egui::TextEdit::multiline(&mut tr.source_text)
-                                    .desired_width(f32::INFINITY)
-                                    .desired_rows(4)
-                                    .hint_text("Select text on PDF or type here..."),
-                            );
-                        });
-                    ui.horizontal_wrapped(|ui| {
-                        let has_src = !tr.source_text.trim().is_empty();
-                        if ui.small_button("Translate").clicked() && has_src {
-                            actions.push(DialogAction::TranslateText(tr.source_text.clone()));
-                        }
-                        if ui
-                            .add_enabled(has_src, egui::Button::new("Read Original").small())
-                            .on_hover_text("Read the untranslated text aloud with the selected source accent voice")
-                            .clicked()
-                        {
-                            actions.push(DialogAction::SpeakWithVoice {
-                                text: tr.source_text.clone(),
-                                voice_id: source_voice_id.clone(),
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new("ORIGINAL")
+                                        .size(10.2)
+                                        .strong()
+                                        .color(pal.accent_soft),
+                                );
+                                if let Some(det) = &tr.detected_lang {
+                                    Frame::new()
+                                        .fill(pal.accent.gamma_multiply(0.16))
+                                        .corner_radius(CornerRadius::same(99))
+                                        .inner_margin(Margin::symmetric(7, 1))
+                                        .show(ui, |ui| {
+                                            ui.label(
+                                                RichText::new(det.to_uppercase())
+                                                    .size(9.5)
+                                                    .strong()
+                                                    .color(pal.accent_soft),
+                                            );
+                                        });
+                                }
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if !tr.source_text.is_empty()
+                                            && ui.small_button("Clear").clicked()
+                                        {
+                                            tr.source_text.clear();
+                                            tr.translated_text.clear();
+                                            tr.error = None;
+                                        }
+                                    },
+                                );
                             });
-                        }
-                        if is_speaking && ui.small_button("Stop").clicked() {
-                            actions.push(DialogAction::StopSpeaking);
-                        }
-                        if ui.small_button("Clear").clicked() {
-                            tr.source_text.clear();
-                            tr.translated_text.clear();
-                            tr.error = None;
-                        }
-                    });
-                    // Source accent voice picker
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Original Voice:")
-                                .size(10.8)
-                                .color(ui.visuals().weak_text_color()),
-                        );
-                        let src_v = audio::voice_by_id(source_voice_id);
-                        egui::ComboBox::from_id_salt("dock_src_voice")
-                            .width(168.0)
-                            .selected_text(src_v.display_label())
-                            .show_ui(ui, |ui| {
-                                for v in audio::ACCENT_VOICES {
-                                    let is_def = *default_voice_id == v.id;
-                                    let lbl = if is_def {
-                                        format!("{} [Default]", v.display_label())
-                                    } else {
-                                        v.display_label()
-                                    };
-                                    if ui
-                                        .selectable_label(*source_voice_id == v.id, lbl)
-                                        .clicked()
-                                    {
-                                        *source_voice_id = v.id.to_string();
-                                        actions.push(DialogAction::SaveVoiceConfig);
-                                    }
+                            ui.add_space(4.0);
+                            egui::ScrollArea::vertical()
+                                .id_salt("dock_tr_src")
+                                .max_height(105.0)
+                                .show(ui, |ui| {
+                                    ui.add(
+                                        egui::TextEdit::multiline(&mut tr.source_text)
+                                            .desired_width(f32::INFINITY)
+                                            .desired_rows(3)
+                                            .hint_text("Select text on the PDF or type here..."),
+                                    );
+                                });
+                            ui.add_space(6.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing.x = 5.0;
+                                let has_src = !tr.source_text.trim().is_empty();
+                                if icons::quick_bar_btn(
+                                    ui,
+                                    "tr_go",
+                                    Icon::Translate,
+                                    "Translate",
+                                    true,
+                                    accent,
+                                )
+                                .clicked()
+                                    && has_src
+                                {
+                                    actions
+                                        .push(DialogAction::TranslateText(tr.source_text.clone()));
+                                }
+                                if has_src
+                                    && icons::quick_bar_btn(
+                                        ui,
+                                        "tr_read_src",
+                                        Icon::Volume,
+                                        "Read",
+                                        false,
+                                        accent,
+                                    )
+                                    .on_hover_text("Read original text aloud")
+                                    .clicked()
+                                {
+                                    actions.push(DialogAction::SpeakWithVoice {
+                                        text: tr.source_text.clone(),
+                                        voice_id: source_voice_id.clone(),
+                                    });
+                                }
+                                if has_src
+                                    && icons::quick_bar_btn(
+                                        ui,
+                                        "tr_flip_src",
+                                        Icon::Flip,
+                                        "Flip",
+                                        false,
+                                        accent,
+                                    )
+                                    .on_hover_text("Fix backwards text exported from RTL PowerPoint PDFs")
+                                    .clicked()
+                                {
+                                    tr.source_text =
+                                        translator::fix_reversed_latin_text(&tr.source_text);
+                                    actions
+                                        .push(DialogAction::TranslateText(tr.source_text.clone()));
+                                }
+                                if is_speaking && ui.small_button("Stop").clicked() {
+                                    actions.push(DialogAction::StopSpeaking);
                                 }
                             });
-                        let is_def = *default_voice_id == *source_voice_id;
-                        if ui
-                            .small_button(if is_def { "Default" } else { "Set Def" })
-                            .on_hover_text("Set this voice as your global default voice")
-                            .clicked()
-                        {
-                            actions.push(DialogAction::SetDefaultVoice(source_voice_id.clone()));
-                        }
-                    });
-
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!(
-                                "Translation → {}",
-                                translator::language_name(&tr_cfg.target_lang)
-                            ))
-                            .size(12.0)
-                            .strong(),
-                        );
-                        if tr.loading {
-                            ui.spinner();
-                        }
-                    });
-                    if let Some(err) = &tr.error {
-                        ui.label(
-                            RichText::new(err)
-                                .color(Color32::from_rgb(248, 113, 113))
-                                .size(11.5),
-                        );
-                    }
-                    let out_h = (ui.available_height() - 42.0).max(120.0);
-                    let is_rtl = translator::contains_arabic(&tr.translated_text);
-                    egui::ScrollArea::vertical()
-                        .id_salt("dock_tr_out")
-                        .max_height(out_h)
-                        .show(ui, |ui| {
-                            if is_rtl {
-                                // egui 0.38 shapes each Arabic word natively via harfrust, but lays out
-                                // separate words left-to-right (egui #8576). Wrap logically by exact pixel
-                                // width first, then reverse each line's word order so it reads naturally RTL!
-                                Frame::new()
-                                    .fill(ui.visuals().faint_bg_color)
-                                    .corner_radius(CornerRadius::same(8))
-                                    .inner_margin(Margin::same(10))
-                                    .show(ui, |ui| {
-                                        let inner_w = (ui.available_width() - 4.0).max(120.0);
-                                        ui.set_width(inner_w);
-                                        let font_id = egui::FontId::proportional(14.5);
-                                        let text_col = ui.visuals().text_color();
-                                        let visual_lines = wrap_and_reorder_rtl_for_egui(
-                                            ui,
-                                            &tr.translated_text,
-                                            inner_w - 6.0,
-                                            font_id.clone(),
-                                            text_col,
-                                        );
-                                        ui.with_layout(
-                                            egui::Layout::top_down(egui::Align::Max),
-                                            |ui| {
-                                                ui.spacing_mut().item_spacing.y = 4.0;
-                                                for line in visual_lines {
-                                                    if line.is_empty() {
-                                                        ui.add_space(6.0);
-                                                    } else {
-                                                        ui.add(
-                                                            egui::Label::new(
-                                                                RichText::new(line)
-                                                                    .font(font_id.clone())
-                                                                    .color(text_col),
-                                                            )
-                                                            .extend(),
-                                                        );
-                                                    }
-                                                }
-                                            },
-                                        );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new("Voice")
+                                        .size(10.6)
+                                        .color(ui.visuals().weak_text_color()),
+                                );
+                                let src_v = audio::voice_by_id(source_voice_id);
+                                egui::ComboBox::from_id_salt("dock_src_voice")
+                                    .width((ui.available_width() - 62.0).max(120.0))
+                                    .selected_text(src_v.display_label())
+                                    .show_ui(ui, |ui| {
+                                        for v in audio::ACCENT_VOICES {
+                                            let is_def = *default_voice_id == v.id;
+                                            let lbl = if is_def {
+                                                format!("{} [Default]", v.display_label())
+                                            } else {
+                                                v.display_label()
+                                            };
+                                            if ui
+                                                .selectable_label(*source_voice_id == v.id, lbl)
+                                                .clicked()
+                                            {
+                                                *source_voice_id = v.id.to_string();
+                                                actions.push(DialogAction::SaveVoiceConfig);
+                                            }
+                                        }
                                     });
-                            } else {
-                                ui.add(
-                                    egui::TextEdit::multiline(&mut tr.translated_text)
-                                        .desired_width(f32::INFINITY)
-                                        .desired_rows(11),
+                                let is_def = *default_voice_id == *source_voice_id;
+                                if ui
+                                    .small_button(if is_def { "Default" } else { "Set Def" })
+                                    .on_hover_text("Set as your global default voice")
+                                    .clicked()
+                                {
+                                    actions.push(DialogAction::SetDefaultVoice(
+                                        source_voice_id.clone(),
+                                    ));
+                                }
+                            });
+                        });
+
+                    ui.add_space(10.0);
+
+                    // Elevated Translation Result Card with Theme Accent Header
+                    Frame::new()
+                        .fill(pal.card_row_bg)
+                        .stroke(Stroke::new(1.0, pal.accent.gamma_multiply(0.42)))
+                        .corner_radius(CornerRadius::same(10))
+                        .inner_margin(Margin::same(10))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(format!(
+                                        "TRANSLATION  →  {}",
+                                        translator::language_name(&tr_cfg.target_lang)
+                                    ))
+                                    .size(10.4)
+                                    .strong()
+                                    .color(pal.accent_soft),
+                                );
+                                if tr.loading {
+                                    ui.spinner();
+                                }
+                            });
+                            if let Some(err) = &tr.error {
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new(err)
+                                        .color(Color32::from_rgb(248, 113, 113))
+                                        .size(11.4),
                                 );
                             }
-                        });
-                    ui.add_space(4.0);
-                    // Translated accent voice picker
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Voice:")
-                                .size(10.8)
-                                .color(ui.visuals().weak_text_color()),
-                        );
-                        let tr_v = audio::voice_by_id(translated_voice_id);
-                        egui::ComboBox::from_id_salt("dock_tr_voice")
-                            .width(178.0)
-                            .selected_text(tr_v.display_label())
-                            .show_ui(ui, |ui| {
-                                for v in audio::ACCENT_VOICES {
-                                    let is_def = *default_voice_id == v.id;
-                                    let lbl = if is_def {
-                                        format!("{} [Default]", v.display_label())
+                            ui.add_space(6.0);
+                            let out_h = (ui.available_height() - 78.0).max(115.0);
+                            let is_rtl = translator::contains_arabic(&tr.translated_text);
+                            egui::ScrollArea::vertical()
+                                .id_salt("dock_tr_out")
+                                .max_height(out_h)
+                                .show(ui, |ui| {
+                                    if is_rtl {
+                                        Frame::new()
+                                            .fill(pal.tab_bar)
+                                            .corner_radius(CornerRadius::same(8))
+                                            .inner_margin(Margin::same(12))
+                                            .show(ui, |ui| {
+                                                let inner_w =
+                                                    (ui.available_width() - 4.0).max(120.0);
+                                                ui.set_width(inner_w);
+                                                let font_id = egui::FontId::proportional(15.0);
+                                                let text_col = ui.visuals().text_color();
+                                                let visual_lines = wrap_and_reorder_rtl_for_egui(
+                                                    ui,
+                                                    &tr.translated_text,
+                                                    inner_w - 6.0,
+                                                    font_id.clone(),
+                                                    text_col,
+                                                );
+                                                ui.with_layout(
+                                                    egui::Layout::top_down(egui::Align::Max),
+                                                    |ui| {
+                                                        ui.spacing_mut().item_spacing.y = 5.0;
+                                                        for line in visual_lines {
+                                                            if line.is_empty() {
+                                                                ui.add_space(6.0);
+                                                            } else {
+                                                                ui.add(
+                                                                    egui::Label::new(
+                                                                        RichText::new(line)
+                                                                            .font(font_id.clone())
+                                                                            .color(text_col),
+                                                                    )
+                                                                    .extend(),
+                                                                );
+                                                            }
+                                                        }
+                                                    },
+                                                );
+                                            });
                                     } else {
-                                        v.display_label()
-                                    };
-                                    if ui
-                                        .selectable_label(*translated_voice_id == v.id, lbl)
-                                        .clicked()
-                                    {
-                                        *translated_voice_id = v.id.to_string();
-                                        actions.push(DialogAction::SaveVoiceConfig);
+                                        ui.add(
+                                            egui::TextEdit::multiline(&mut tr.translated_text)
+                                                .desired_width(f32::INFINITY)
+                                                .desired_rows(9)
+                                                .hint_text("Translation appears here..."),
+                                        );
                                     }
+                                });
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new("Voice")
+                                        .size(10.6)
+                                        .color(ui.visuals().weak_text_color()),
+                                );
+                                let tr_v = audio::voice_by_id(translated_voice_id);
+                                egui::ComboBox::from_id_salt("dock_tr_voice")
+                                    .width((ui.available_width() - 62.0).max(120.0))
+                                    .selected_text(tr_v.display_label())
+                                    .show_ui(ui, |ui| {
+                                        for v in audio::ACCENT_VOICES {
+                                            let is_def = *default_voice_id == v.id;
+                                            let lbl = if is_def {
+                                                format!("{} [Default]", v.display_label())
+                                            } else {
+                                                v.display_label()
+                                            };
+                                            if ui
+                                                .selectable_label(*translated_voice_id == v.id, lbl)
+                                                .clicked()
+                                            {
+                                                *translated_voice_id = v.id.to_string();
+                                                actions.push(DialogAction::SaveVoiceConfig);
+                                            }
+                                        }
+                                    });
+                                let is_def = *default_voice_id == *translated_voice_id;
+                                if ui
+                                    .small_button(if is_def { "Default" } else { "Set Def" })
+                                    .on_hover_text("Set as your global default voice")
+                                    .clicked()
+                                {
+                                    actions.push(DialogAction::SetDefaultVoice(
+                                        translated_voice_id.clone(),
+                                    ));
                                 }
                             });
-                        let is_def = *default_voice_id == *translated_voice_id;
-                        if ui
-                            .small_button(if is_def { "Default" } else { "Set Def" })
-                            .on_hover_text("Set this voice as your global default voice")
-                            .clicked()
-                        {
-                            actions.push(DialogAction::SetDefaultVoice(
-                                translated_voice_id.clone(),
-                            ));
-                        }
-                    });
-                    ui.add_space(4.0);
-                    ui.horizontal_wrapped(|ui| {
-                        let has_out = !tr.translated_text.trim().is_empty();
-                        if ui
-                            .add_enabled(
-                                has_out,
-                                egui::Button::new(
-                                    RichText::new("Read Translation")
-                                        .size(11.6)
-                                        .strong()
-                                        .color(Color32::WHITE),
-                                )
-                                .fill(theme_accent(ui)),
-                            )
-                            .clicked()
-                        {
-                            actions.push(DialogAction::SpeakWithVoice {
-                                text: tr.translated_text.clone(),
-                                voice_id: translated_voice_id.clone(),
+                            ui.add_space(6.0);
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing.x = 5.0;
+                                let has_out = !tr.translated_text.trim().is_empty();
+                                if has_out
+                                    && icons::quick_bar_btn(
+                                        ui,
+                                        "tr_read_out",
+                                        Icon::Volume,
+                                        "Read Translation",
+                                        true,
+                                        accent,
+                                    )
+                                    .clicked()
+                                {
+                                    actions.push(DialogAction::SpeakWithVoice {
+                                        text: tr.translated_text.clone(),
+                                        voice_id: translated_voice_id.clone(),
+                                    });
+                                }
+                                if is_speaking && ui.small_button("Stop").clicked() {
+                                    actions.push(DialogAction::StopSpeaking);
+                                }
+                                if has_out
+                                    && icons::quick_bar_btn(
+                                        ui,
+                                        "tr_copy_out",
+                                        Icon::Copy,
+                                        "Copy",
+                                        false,
+                                        accent,
+                                    )
+                                    .clicked()
+                                {
+                                    if let Ok(mut cb) = arboard::Clipboard::new() {
+                                        let _ = cb.set_text(tr.translated_text.clone());
+                                    }
+                                }
+                                if has_doc
+                                    && has_out
+                                    && icons::quick_bar_btn(
+                                        ui,
+                                        "tr_pin_out",
+                                        Icon::Notes,
+                                        "Pin Note",
+                                        false,
+                                        accent,
+                                    )
+                                    .clicked()
+                                {
+                                    actions.push(DialogAction::PinTranslationAsNote(
+                                        tr.translated_text.clone(),
+                                    ));
+                                }
                             });
-                        }
-                        if is_speaking && ui.button("Stop").clicked() {
-                            actions.push(DialogAction::StopSpeaking);
-                        }
-                        if ui.add_enabled(has_out, egui::Button::new("Copy")).clicked() {
-                            if let Ok(mut cb) = arboard::Clipboard::new() {
-                                let _ = cb.set_text(tr.translated_text.clone());
-                            }
-                        }
-                        if has_doc
-                            && ui
-                                .add_enabled(has_out, egui::Button::new("Pin Note"))
-                                .clicked()
-                        {
-                            actions.push(DialogAction::PinTranslationAsNote(
-                                tr.translated_text.clone(),
-                            ));
-                        }
-                    });
+                        });
                 }
 
                 StudyDockTab::Scratchpad => {
