@@ -33,20 +33,50 @@ impl PenKind {
     pub fn default_width(self) -> f32 {
         match self {
             PenKind::Ballpoint => 2.5,
-            PenKind::Fountain => 3.5,
-            PenKind::Marker => 8.0,
-            PenKind::Highlighter => 16.0,
-            PenKind::Pencil => 2.0,
+            PenKind::Fountain => 4.2,
+            PenKind::Marker => 10.0,
+            PenKind::Highlighter => 18.0,
+            PenKind::Pencil => 2.2,
         }
     }
 
     pub fn default_opacity(self) -> u8 {
         match self {
             PenKind::Ballpoint => 255,
-            PenKind::Fountain => 245,
-            PenKind::Marker => 210,
-            PenKind::Highlighter => 95,
-            PenKind::Pencil => 185,
+            PenKind::Fountain => 250,
+            PenKind::Marker => 215,
+            PenKind::Highlighter => 88,
+            PenKind::Pencil => 195,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum TapeStyle {
+    #[default]
+    Classic,
+    Washi,
+    Neon,
+    Dotted,
+    Minimal,
+}
+
+impl TapeStyle {
+    pub const ALL: &'static [TapeStyle] = &[
+        TapeStyle::Classic,
+        TapeStyle::Washi,
+        TapeStyle::Neon,
+        TapeStyle::Dotted,
+        TapeStyle::Minimal,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TapeStyle::Classic => "Classic",
+            TapeStyle::Washi => "Washi",
+            TapeStyle::Neon => "Neon",
+            TapeStyle::Dotted => "Dotted",
+            TapeStyle::Minimal => "Minimal",
         }
     }
 }
@@ -173,6 +203,8 @@ pub enum AnnotationItem {
         color: [u8; 4],
         #[serde(default)]
         revealed: bool,
+        #[serde(default)]
+        style: TapeStyle,
     },
     /// Pinned microphone voice note (click badge on page to play/stop; non-destructive!)
     VoiceNote {

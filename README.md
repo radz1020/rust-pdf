@@ -6,7 +6,7 @@ A fast, lightweight Windows PDF and study app built in Rust. Got tired of Adobe 
 
 ## Download
 
-Grab `RustPDF-Setup-6.4.0-x64.exe` from the [Releases](https://github.com/radz1020/rust-pdf/releases/latest) page and run it. No admin prompt needed, and future updates install right inside the app.
+Grab `RustPDF-Setup-6.5.0-x64.exe` from the [Releases](https://github.com/radz1020/rust-pdf/releases/latest) page and run it. No admin prompt needed, and future updates install right inside the app.
 
 ## What it does
 

@@ -1,4 +1,4 @@
-use crate::annotations::{AnnotationItem, PenKind, ShapeKind, StampKind};
+use crate::annotations::{AnnotationItem, PenKind, ShapeKind, StampKind, TapeStyle};
 use crate::audio::{self, AudioEngine, VoiceRecorder};
 use crate::dialogs::{
     self, AuditDialogState, BatchDialogState, CitationDialogState, ColorLegendDialogState,
@@ -476,6 +476,7 @@ pub struct RustPdfApp {
     annotate_dock_open: bool,
     active_tool: ActiveTool,
     pen_kind: PenKind,
+    tape_style: TapeStyle,
     pen_opacity: f32,
     annot_color: [u8; 4],
     annot_stroke_width: f32,
@@ -574,6 +575,7 @@ impl RustPdfApp {
         let updater = UpdateEngine::new(cc.egui_ctx.clone());
         let ipc_rx = ipc::start_ipc_listener(cc.egui_ctx.clone());
 
+        let init_acc = config.theme.palette().accent;
         let mut app = Self {
             engine,
             translator,
@@ -592,8 +594,9 @@ impl RustPdfApp {
             annotate_dock_open: false,
             active_tool: ActiveTool::Select,
             pen_kind: PenKind::Ballpoint,
+            tape_style: TapeStyle::Classic,
             pen_opacity: 1.0,
-            annot_color: [234, 88, 12, 255],
+            annot_color: [init_acc.r(), init_acc.g(), init_acc.b(), 255],
             annot_stroke_width: 2.5,
             pending_voice_note: None,
             auto_scroll: false,
@@ -3040,20 +3043,38 @@ impl RustPdfApp {
                                 }
                             });
 
-                            // Row 2: Pro Pen Types + 10 Color Swatches + Custom Color Picker + Width & Opacity!
+                            // Row 2: Study Tape Styles (when Tape is active) OR Pro Pen Types + Colors + Width & Opacity!
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 5.0;
-                                for &pk in PenKind::ALL {
-                                    let active = matches!(self.active_tool, ActiveTool::Ink)
-                                        && self.pen_kind == pk;
-                                    if studio_pill_btn(ui, pk.label(), active)
-                                        .on_hover_text(format!("Switch to {} pen", pk.label()))
-                                        .clicked()
-                                    {
-                                        self.active_tool = ActiveTool::Ink;
-                                        self.pen_kind = pk;
-                                        self.annot_stroke_width = pk.default_width();
-                                        self.pen_opacity = pk.default_opacity() as f32 / 255.0;
+                                if matches!(self.active_tool, ActiveTool::StudyTape) {
+                                    ui.label(
+                                        RichText::new("Tape:")
+                                            .size(11.0)
+                                            .strong()
+                                            .color(pal.accent_soft),
+                                    );
+                                    for &ts in TapeStyle::ALL {
+                                        let active = self.tape_style == ts;
+                                        if studio_pill_btn(ui, ts.label(), active)
+                                            .on_hover_text(format!("{} study tape style", ts.label()))
+                                            .clicked()
+                                        {
+                                            self.tape_style = ts;
+                                        }
+                                    }
+                                } else {
+                                    for &pk in PenKind::ALL {
+                                        let active = matches!(self.active_tool, ActiveTool::Ink)
+                                            && self.pen_kind == pk;
+                                        if studio_pill_btn(ui, pk.label(), active)
+                                            .on_hover_text(format!("Switch to {} pen", pk.label()))
+                                            .clicked()
+                                        {
+                                            self.active_tool = ActiveTool::Ink;
+                                            self.pen_kind = pk;
+                                            self.annot_stroke_width = pk.default_width();
+                                            self.pen_opacity = pk.default_opacity() as f32 / 255.0;
+                                        }
                                     }
                                 }
 
@@ -5082,6 +5103,7 @@ impl RustPdfApp {
         let annot_color = self.annot_color;
         let annot_stroke_width = self.annot_stroke_width;
         let pen_kind = self.pen_kind;
+        let tape_style = self.tape_style;
         let pen_opacity = self.pen_opacity;
         let playing_vn = self.audio.playing_voice_note();
         let auto_scroll = self.auto_scroll;
@@ -6442,8 +6464,9 @@ impl RustPdfApp {
                                     tab.annotations.push(AnnotationItem::StudyTape {
                                         page_index: dp,
                                         rect: r,
-                                        color: [annot_color[0], annot_color[1], annot_color[2], 245],
+                                        color: [annot_color[0], annot_color[1], annot_color[2], 255],
                                         revealed: false,
+                                        style: tape_style,
                                     });
                                     tab.redo_stack.clear();
                                     toast_msg = Some(
@@ -6462,15 +6485,12 @@ impl RustPdfApp {
                                     start[1].max(end[1]),
                                 ];
                                 let sr = map_normalized_rect(r, tab.rotation_steps, rect);
-                                painter.rect_filled(
+                                draw_study_tape(
+                                    painter,
                                     sr,
-                                    CornerRadius::same(3),
-                                    Color32::from_rgba_unmultiplied(
-                                        annot_color[0],
-                                        annot_color[1],
-                                        annot_color[2],
-                                        210,
-                                    ),
+                                    [annot_color[0], annot_color[1], annot_color[2], 255],
+                                    false,
+                                    tape_style,
                                 );
                             }
                         }
@@ -8605,7 +8625,7 @@ fn image_stamp_key(png_bytes: &[u8], width: usize, height: usize) -> u64 {
     h
 }
 
-/// Resamples noisy mouse points and applies Chaikin corner-cutting for silky-smooth ink curves.
+/// Resamples jittery raw mouse points and applies 3-pass Chaikin corner-cutting for Apple-Pencil-smooth curves.
 fn smooth_ink_points(pts: &[Pos2], min_dist: f32) -> Vec<Pos2> {
     if pts.len() < 3 {
         return pts.to_vec();
@@ -8618,15 +8638,15 @@ fn smooth_ink_points(pts: &[Pos2], min_dist: f32) -> Vec<Pos2> {
         }
     }
     let last = *pts.last().unwrap();
-    if (*filtered.last().unwrap() - last).length() > 0.25 {
+    if (*filtered.last().unwrap() - last).length() > 0.35 {
         filtered.push(last);
     }
     if filtered.len() < 3 {
         return filtered;
     }
-    // 2 Chaikin smoothing passes
+    // 3 Chaikin passes remove mouse jitter and produce buttery-smooth curves
     let mut cur = filtered;
-    for _ in 0..2 {
+    for _ in 0..3 {
         let mut next = Vec::with_capacity(cur.len() * 2);
         next.push(cur[0]);
         for w in cur.windows(2) {
@@ -8638,10 +8658,20 @@ fn smooth_ink_points(pts: &[Pos2], min_dist: f32) -> Vec<Pos2> {
         next.push(*cur.last().unwrap());
         cur = next;
     }
-    cur
+    // Deduplicate near-identical consecutive points after subdivision
+    let mut clean = Vec::with_capacity(cur.len());
+    clean.push(cur[0]);
+    for &p in &cur[1..] {
+        if (*clean.last().unwrap() - p).length() >= 0.75 {
+            clean.push(p);
+        }
+    }
+    clean
 }
 
-/// Paints a single continuous smooth triangle-strip GPU ribbon with rounded endcaps (zero sawtooth & zero overlap seams!).
+/// Paints a non-folding, 1.2px GPU anti-aliased ribbon mesh with exact seamless rounded caps:
+/// - Inner elbows pin cleanly so adjacent quads NEVER fold back over themselves (zero dark internal stripes!)
+/// - A 1.2px transparent feather fringe around left/right edges & caps yields razor-smooth AA edges at any thickness!
 fn paint_smooth_ribbon(
     painter: &egui::Painter,
     pts: &[Pos2],
@@ -8652,21 +8682,11 @@ fn paint_smooth_ribbon(
         return;
     }
     let n = pts.len();
-    let mut mesh = egui::Mesh::default();
+    let feather = 1.15f32;
+    let col_zero = Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 0);
 
-    let push_v = |m: &mut egui::Mesh, pos: Pos2| -> u32 {
-        let idx = m.vertices.len() as u32;
-        m.vertices.push(egui::epaint::Vertex {
-            pos,
-            uv: egui::epaint::WHITE_UV,
-            color: col,
-        });
-        idx
-    };
-
-    let mut left_idx = Vec::with_capacity(n);
-    let mut right_idx = Vec::with_capacity(n);
-
+    // 1. Compute smooth unit tangents & normals
+    let mut normals = Vec::with_capacity(n);
     for i in 0..n {
         let dir = if i == 0 {
             pts[1] - pts[0]
@@ -8679,55 +8699,179 @@ fn paint_smooth_ribbon(
             if sum.length_sq() > 1e-4 { sum } else { d1 }
         };
         let len = dir.length();
-        let tangent = if len > 1e-4 { dir / len } else { Vec2::X };
-        let normal = Vec2::new(-tangent.y, tangent.x);
-        let hw = half_widths[i];
-        left_idx.push(push_v(&mut mesh, pts[i] + normal * hw));
-        right_idx.push(push_v(&mut mesh, pts[i] - normal * hw));
+        let t = if len > 1e-4 { dir / len } else { Vec2::X };
+        normals.push(Vec2::new(-t.y, t.x));
     }
 
+    // 2. Compute left & right boundary vertices with anti-fold projection (prevents inner-elbow overlap stripes!)
+    let mut left_pos = Vec::with_capacity(n);
+    let mut right_pos = Vec::with_capacity(n);
+    left_pos.push(pts[0] + normals[0] * half_widths[0]);
+    right_pos.push(pts[0] - normals[0] * half_widths[0]);
+
+    for i in 1..n {
+        let seg = pts[i] - pts[i - 1];
+        let seg_len = seg.length();
+        let seg_dir = if seg_len > 1e-4 { seg / seg_len } else { Vec2::X };
+        let cand_l = pts[i] + normals[i] * half_widths[i];
+        let cand_r = pts[i] - normals[i] * half_widths[i];
+
+        // If an inner boundary vertex moves backward relative to the stroke, pin it at the elbow!
+        let lp = if (cand_l - left_pos[i - 1]).dot(seg_dir) < 0.0 {
+            left_pos[i - 1]
+        } else {
+            cand_l
+        };
+        let rp = if (cand_r - right_pos[i - 1]).dot(seg_dir) < 0.0 {
+            right_pos[i - 1]
+        } else {
+            cand_r
+        };
+        left_pos.push(lp);
+        right_pos.push(rp);
+    }
+
+    let mut mesh = egui::Mesh::default();
+    let push_v = |m: &mut egui::Mesh, pos: Pos2, c: Color32| -> u32 {
+        let idx = m.vertices.len() as u32;
+        m.vertices.push(egui::epaint::Vertex {
+            pos,
+            uv: egui::epaint::WHITE_UV,
+            color: c,
+        });
+        idx
+    };
+
+    let mut l_in = Vec::with_capacity(n);
+    let mut r_in = Vec::with_capacity(n);
+    let mut l_aa = Vec::with_capacity(n);
+    let mut r_aa = Vec::with_capacity(n);
+
+    for i in 0..n {
+        let n_out = normals[i];
+        l_in.push(push_v(&mut mesh, left_pos[i], col));
+        r_in.push(push_v(&mut mesh, right_pos[i], col));
+        l_aa.push(push_v(&mut mesh, left_pos[i] + n_out * feather, col_zero));
+        r_aa.push(push_v(&mut mesh, right_pos[i] - n_out * feather, col_zero));
+    }
+
+    // Core non-overlapping ribbon quads + 1.15px outer AA feather fringes
     for i in 0..(n - 1) {
-        let l0 = left_idx[i];
-        let r0 = right_idx[i];
-        let l1 = left_idx[i + 1];
-        let r1 = right_idx[i + 1];
-        mesh.indices.extend_from_slice(&[l0, r0, l1, r0, r1, l1]);
+        let l0 = l_in[i];
+        let r0 = r_in[i];
+        let l1 = l_in[i + 1];
+        let r1 = r_in[i + 1];
+        // Skip degenerate zero-area triangles when pinned at inner elbow
+        if left_pos[i] != left_pos[i + 1] {
+            mesh.indices.extend_from_slice(&[l0, r0, l1]);
+            // Left outer AA feather quad
+            mesh.indices
+                .extend_from_slice(&[l0, l1, l_aa[i], l1, l_aa[i + 1], l_aa[i]]);
+        }
+        if right_pos[i] != right_pos[i + 1] {
+            mesh.indices.extend_from_slice(&[r0, r1, l1]);
+            // Right outer AA feather quad
+            mesh.indices
+                .extend_from_slice(&[r0, r_aa[i], r1, r1, r_aa[i], r_aa[i + 1]]);
+        }
     }
 
-    // Smooth semicircle start & end caps (seamless with the ribbon, no double-alpha blob!)
-    let add_cap = |m: &mut egui::Mesh, center: Pos2, dir_out: Vec2, radius: f32| {
-        if radius < 0.8 {
+    // Seamless rounded endcaps sharing exact start/end corner indices (ZERO overlap seam!)
+    let add_seamless_cap = |m: &mut egui::Mesh,
+                            start_corner_idx: u32,
+                            start_aa_idx: u32,
+                            start_pos: Pos2,
+                            end_corner_idx: u32,
+                            end_aa_idx: u32,
+                            end_pos: Pos2,
+                            out_dir: Vec2| {
+        let center = Pos2::new(
+            (start_pos.x + end_pos.x) * 0.5,
+            (start_pos.y + end_pos.y) * 0.5,
+        );
+        let radius = (start_pos - center).length();
+        if radius < 0.7 {
             return;
         }
-        let base_angle = dir_out.y.atan2(dir_out.x);
-        let center_i = m.vertices.len() as u32;
+        let a0 = (start_pos.y - center.y).atan2(start_pos.x - center.x);
+        let a1 = (end_pos.y - center.y).atan2(end_pos.x - center.x);
+        let mut da = a1 - a0;
+        while da <= -std::f32::consts::PI {
+            da += std::f32::consts::TAU;
+        }
+        while da > std::f32::consts::PI {
+            da -= std::f32::consts::TAU;
+        }
+        let test_mid = a0 + da * 0.5;
+        let test_vec = Vec2::new(test_mid.cos(), test_mid.sin());
+        if test_vec.dot(out_dir) < 0.0 {
+            da = if da >= 0.0 {
+                da - std::f32::consts::TAU
+            } else {
+                da + std::f32::consts::TAU
+            };
+        }
+
+        let center_idx = m.vertices.len() as u32;
         m.vertices.push(egui::epaint::Vertex {
             pos: center,
             uv: egui::epaint::WHITE_UV,
             color: col,
         });
-        let steps = 8usize;
-        let mut rim = Vec::with_capacity(steps + 1);
-        for s in 0..=steps {
-            let a = base_angle - std::f32::consts::FRAC_PI_2
-                + (s as f32 / steps as f32) * std::f32::consts::PI;
-            let idx = m.vertices.len() as u32;
-            m.vertices.push(egui::epaint::Vertex {
-                pos: Pos2::new(center.x + a.cos() * radius, center.y + a.sin() * radius),
-                uv: egui::epaint::WHITE_UV,
-                color: col,
-            });
-            rim.push(idx);
-        }
-        for s in 0..steps {
-            m.indices.extend_from_slice(&[center_i, rim[s], rim[s + 1]]);
+
+        let steps = 10usize;
+        let mut prev_in = start_corner_idx;
+        let mut prev_aa = start_aa_idx;
+        for s in 1..=steps {
+            let (cur_in, cur_aa) = if s == steps {
+                (end_corner_idx, end_aa_idx)
+            } else {
+                let ang = a0 + da * (s as f32 / steps as f32);
+                let dir = Vec2::new(ang.cos(), ang.sin());
+                let pin = m.vertices.len() as u32;
+                m.vertices.push(egui::epaint::Vertex {
+                    pos: center + dir * radius,
+                    uv: egui::epaint::WHITE_UV,
+                    color: col,
+                });
+                let paa = m.vertices.len() as u32;
+                m.vertices.push(egui::epaint::Vertex {
+                    pos: center + dir * (radius + feather),
+                    uv: egui::epaint::WHITE_UV,
+                    color: col_zero,
+                });
+                (pin, paa)
+            };
+            m.indices.extend_from_slice(&[center_idx, prev_in, cur_in]);
+            m.indices
+                .extend_from_slice(&[prev_in, cur_in, prev_aa, cur_in, cur_aa, prev_aa]);
+            prev_in = cur_in;
+            prev_aa = cur_aa;
         }
     };
 
     let d_start = (pts[0] - pts[1]).normalized();
     let d_end = (pts[n - 1] - pts[n - 2]).normalized();
-    add_cap(&mut mesh, pts[0], d_start, half_widths[0]);
-    add_cap(&mut mesh, pts[n - 1], d_end, half_widths[n - 1]);
+    add_seamless_cap(
+        &mut mesh,
+        l_in[0],
+        l_aa[0],
+        left_pos[0],
+        r_in[0],
+        r_aa[0],
+        right_pos[0],
+        d_start,
+    );
+    add_seamless_cap(
+        &mut mesh,
+        r_in[n - 1],
+        r_aa[n - 1],
+        right_pos[n - 1],
+        l_in[n - 1],
+        l_aa[n - 1],
+        left_pos[n - 1],
+        d_end,
+    );
 
     painter.add(egui::Shape::mesh(mesh));
 }
@@ -8742,31 +8886,48 @@ fn draw_ink_stroke(
     if pts.len() < 2 {
         return;
     }
-    let smooth = smooth_ink_points(pts, 2.8);
+    let min_dist = match pen_kind {
+        PenKind::Highlighter => (width_pt * 0.40).clamp(5.5, 9.5),
+        PenKind::Marker => (width_pt * 0.38).clamp(4.8, 8.5),
+        PenKind::Fountain => 4.2,
+        PenKind::Ballpoint | PenKind::Pencil => 3.8,
+    };
+    let smooth = smooth_ink_points(pts, min_dist);
     if smooth.len() < 2 {
         return;
     }
     match pen_kind {
         PenKind::Ballpoint => {
             let col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]);
-            let hw = vec![(width_pt * 0.5).max(0.6); smooth.len()];
+            let hw = vec![(width_pt * 0.5).max(0.75); smooth.len()];
             paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Fountain => {
-            // Smooth continuous calligraphy nib ribbon (thick downstrokes, crisp thin cross-strokes, zero gaps!)
+            // Real 45-degree italic calligraphy nib: graceful thin upstrokes, rich bold downstrokes, subtle tapered tips!
             let col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]);
-            let mut hws = Vec::with_capacity(smooth.len());
-            let mut prev_hw = width_pt * 0.45;
-            for i in 0..smooth.len() {
-                let d = if i + 1 < smooth.len() {
+            let nib_axis = Vec2::new(0.7071, -0.7071);
+            let n = smooth.len();
+            let mut hws = Vec::with_capacity(n);
+            let mut prev_hw = width_pt * 0.36;
+            for i in 0..n {
+                let d = if i + 1 < n {
                     smooth[i + 1] - smooth[i]
                 } else {
                     smooth[i] - smooth[i - 1]
                 };
-                let len = d.length().max(0.1);
-                let vert_ratio = (d.y.abs() / len).clamp(0.0, 1.0);
-                let target = (width_pt * (0.28 + 0.52 * vert_ratio)).max(0.55);
-                let eased = prev_hw * 0.55 + target * 0.45;
+                let t = d.normalized();
+                // Cross-product with 45-deg nib gives authentic calligraphy width variation
+                let nib_factor = (t.x * nib_axis.y - t.y * nib_axis.x).abs().clamp(0.0, 1.0);
+                // Smooth taper at very start & end of stroke
+                let edge_taper = if n > 6 {
+                    let s_t = (i as f32 / 3.0).min(1.0);
+                    let e_t = ((n - 1 - i) as f32 / 3.0).min(1.0);
+                    0.55 + 0.45 * s_t.min(e_t)
+                } else {
+                    1.0
+                };
+                let target = (width_pt * (0.22 + 0.52 * nib_factor) * edge_taper).max(0.55);
+                let eased = prev_hw * 0.62 + target * 0.38;
                 prev_hw = eased;
                 hws.push(eased);
             }
@@ -8777,39 +8938,260 @@ fn draw_ink_stroke(
                 color[0],
                 color[1],
                 color[2],
-                color[3].min(220),
+                color[3].min(225),
             );
-            let hw = vec![((width_pt * 1.65).max(3.5)) * 0.5; smooth.len()];
+            let hw = vec![(width_pt.max(4.0)) * 0.5; smooth.len()];
             paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Highlighter => {
-            let col = Color32::from_rgba_unmultiplied(
-                color[0],
-                color[1],
-                color[2],
-                color[3].min(105),
-            );
-            let hw = vec![((width_pt * 2.2).max(9.0)) * 0.5; smooth.len()];
+            // Crisp readable translucent highlighter: caps alpha gently so dark text underneath stays sharp!
+            let hi_alpha = ((color[3] as f32) * 0.85).round().clamp(32.0, 96.0) as u8;
+            let col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], hi_alpha);
+            let hw = vec![(width_pt.max(10.0)) * 0.5; smooth.len()];
             paint_smooth_ribbon(painter, &smooth, &hw, col);
         }
         PenKind::Pencil => {
-            // Smooth graphite core + subtle soft grain pass
+            // Clean refined anti-aliased graphite stroke (no jagged double-line ghosting)
             let core_a = color[3].min(195);
-            let grain_a = (core_a as f32 * 0.34) as u8;
             let core_col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], core_a);
-            let grain_col = Color32::from_rgba_unmultiplied(color[0], color[1], color[2], grain_a);
-            let hw = vec![((width_pt * 0.85).max(0.9)) * 0.5; smooth.len()];
+            let hw = vec![(width_pt * 0.45).max(0.65); smooth.len()];
             paint_smooth_ribbon(painter, &smooth, &hw, core_col);
-            let shifted: Vec<Pos2> = smooth
-                .iter()
-                .enumerate()
-                .map(|(i, &p)| {
-                    let off = if i % 2 == 0 { 0.65 } else { -0.65 };
-                    Pos2::new(p.x + off, p.y - off * 0.5)
-                })
-                .collect();
-            let ghw = vec![((width_pt * 0.6).max(0.6)) * 0.5; shifted.len()];
-            paint_smooth_ribbon(painter, &shifted, &ghw, grain_col);
+        }
+    }
+}
+
+fn draw_study_tape(
+    painter: &egui::Painter,
+    sr: Rect,
+    color: [u8; 4],
+    revealed: bool,
+    style: TapeStyle,
+) {
+    let col = Color32::from_rgb(color[0], color[1], color[2]);
+    if revealed {
+        painter.rect_filled(
+            sr,
+            CornerRadius::same(6),
+            Color32::from_rgba_unmultiplied(color[0], color[1], color[2], 22),
+        );
+        painter.rect_stroke(
+            sr,
+            CornerRadius::same(6),
+            Stroke::new(1.5, col.gamma_multiply(0.85)),
+            egui::StrokeKind::Inside,
+        );
+        return;
+    }
+
+    let luma = 0.299 * color[0] as f32 + 0.587 * color[1] as f32 + 0.114 * color[2] as f32;
+    let auto_text = if luma > 180.0 {
+        Color32::from_rgb(24, 24, 30)
+    } else {
+        Color32::WHITE
+    };
+    let font_sz = (sr.height() * 0.40).clamp(9.0, 12.2);
+
+    // Subtle elevation drop shadow common to all opaque study tapes
+    painter.rect_filled(
+        sr.translate(Vec2::new(0.0, 2.0)),
+        CornerRadius::same(7),
+        Color32::from_black_alpha(48),
+    );
+
+    match style {
+        TapeStyle::Classic => {
+            painter.rect_filled(sr, CornerRadius::same(7), col);
+            let hi = Rect::from_min_max(
+                sr.min,
+                Pos2::new(sr.max.x, (sr.min.y + sr.height() * 0.30).min(sr.max.y)),
+            );
+            painter.rect_filled(hi, CornerRadius::same(7), Color32::from_white_alpha(28));
+            painter.rect_stroke(
+                sr,
+                CornerRadius::same(7),
+                Stroke::new(1.1, icons::lerp_color(col, Color32::BLACK, 0.22)),
+                egui::StrokeKind::Inside,
+            );
+            if sr.width() >= 48.0 && sr.height() >= 18.0 {
+                let pill_bg = if luma > 180.0 {
+                    Color32::from_black_alpha(28)
+                } else {
+                    Color32::from_black_alpha(52)
+                };
+                let pill_r = Rect::from_center_size(
+                    sr.center(),
+                    Vec2::new(
+                        (font_sz * 4.5).min(sr.width() - 8.0),
+                        (font_sz + 6.0).min(sr.height() - 4.0),
+                    ),
+                );
+                painter.rect_filled(pill_r, CornerRadius::same(99), pill_bg);
+            }
+            painter.text(
+                sr.center(),
+                egui::Align2::CENTER_CENTER,
+                "PEEK",
+                FontId::proportional(font_sz),
+                auto_text,
+            );
+        }
+        TapeStyle::Washi => {
+            // Diagonal striped Washi study tape with crisp clipped stripes & paper tape ends
+            let base = icons::lerp_color(col, Color32::WHITE, 0.10);
+            painter.rect_filled(sr, CornerRadius::same(4), base);
+            let clipped = painter.with_clip_rect(sr.shrink(1.0));
+            let stripe_col = if luma > 180.0 {
+                Color32::from_black_alpha(22)
+            } else {
+                Color32::from_white_alpha(32)
+            };
+            let step = 14.0f32;
+            let h = sr.height();
+            let mut x = sr.min.x - h;
+            while x < sr.max.x + h {
+                clipped.line_segment(
+                    [Pos2::new(x, sr.max.y), Pos2::new(x + h, sr.min.y)],
+                    Stroke::new(4.5, stripe_col),
+                );
+                x += step;
+            }
+            // Subtle tape end strips
+            let end_col = Color32::from_white_alpha(36);
+            painter.rect_filled(
+                Rect::from_min_max(sr.min, Pos2::new((sr.min.x + 5.0).min(sr.max.x), sr.max.y)),
+                CornerRadius::same(2),
+                end_col,
+            );
+            painter.rect_filled(
+                Rect::from_min_max(Pos2::new((sr.max.x - 5.0).max(sr.min.x), sr.min.y), sr.max),
+                CornerRadius::same(2),
+                end_col,
+            );
+            painter.rect_stroke(
+                sr,
+                CornerRadius::same(4),
+                Stroke::new(1.1, icons::lerp_color(col, Color32::BLACK, 0.24)),
+                egui::StrokeKind::Inside,
+            );
+            if sr.width() >= 48.0 && sr.height() >= 18.0 {
+                let pill_r = Rect::from_center_size(
+                    sr.center(),
+                    Vec2::new(
+                        (font_sz * 4.5).min(sr.width() - 12.0),
+                        (font_sz + 6.0).min(sr.height() - 4.0),
+                    ),
+                );
+                painter.rect_filled(pill_r, CornerRadius::same(99), col);
+            }
+            painter.text(
+                sr.center(),
+                egui::Align2::CENTER_CENTER,
+                "PEEK",
+                FontId::proportional(font_sz),
+                auto_text,
+            );
+        }
+        TapeStyle::Neon => {
+            // Sleek dark opaque study card with glowing colored border & left neon bar
+            let dark_card = Color32::from_rgb(28, 30, 42);
+            painter.rect_filled(sr.expand(1.5), CornerRadius::same(8), col.gamma_multiply(0.22));
+            painter.rect_filled(sr, CornerRadius::same(7), dark_card);
+            let bar = Rect::from_min_max(
+                Pos2::new(sr.min.x + 1.0, sr.min.y + 2.0),
+                Pos2::new((sr.min.x + 5.5).min(sr.max.x), sr.max.y - 2.0),
+            );
+            painter.rect_filled(bar, CornerRadius::same(3), col);
+            painter.rect_stroke(
+                sr,
+                CornerRadius::same(7),
+                Stroke::new(1.5, col),
+                egui::StrokeKind::Inside,
+            );
+            if sr.width() >= 48.0 && sr.height() >= 18.0 {
+                let pill_r = Rect::from_center_size(
+                    sr.center(),
+                    Vec2::new(
+                        (font_sz * 4.5).min(sr.width() - 14.0),
+                        (font_sz + 6.0).min(sr.height() - 4.0),
+                    ),
+                );
+                painter.rect_filled(pill_r, CornerRadius::same(99), col.gamma_multiply(0.22));
+                painter.rect_stroke(
+                    pill_r,
+                    CornerRadius::same(99),
+                    Stroke::new(1.0, col.gamma_multiply(0.7)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            painter.text(
+                sr.center(),
+                egui::Align2::CENTER_CENTER,
+                "PEEK",
+                FontId::proportional(font_sz),
+                icons::lerp_color(col, Color32::WHITE, 0.35),
+            );
+        }
+        TapeStyle::Dotted => {
+            // Soft opaque pastel/vivid tape with clean tiled micro-dot pattern
+            painter.rect_filled(sr, CornerRadius::same(7), col);
+            let clipped = painter.with_clip_rect(sr.shrink(2.0));
+            let dot_col = if luma > 180.0 {
+                Color32::from_black_alpha(30)
+            } else {
+                Color32::from_white_alpha(45)
+            };
+            let step = 11.0f32;
+            let mut y = sr.min.y + 5.5;
+            let mut row = 0usize;
+            while y < sr.max.y - 3.0 {
+                let mut x = sr.min.x + 5.5 + if row % 2 == 1 { step * 0.5 } else { 0.0 };
+                while x < sr.max.x - 3.0 {
+                    clipped.circle_filled(Pos2::new(x, y), 1.4, dot_col);
+                    x += step;
+                }
+                y += step;
+                row += 1;
+            }
+            painter.rect_stroke(
+                sr,
+                CornerRadius::same(7),
+                Stroke::new(1.1, icons::lerp_color(col, Color32::BLACK, 0.2)),
+                egui::StrokeKind::Inside,
+            );
+            if sr.width() >= 48.0 && sr.height() >= 18.0 {
+                let pill_r = Rect::from_center_size(
+                    sr.center(),
+                    Vec2::new(
+                        (font_sz * 4.5).min(sr.width() - 8.0),
+                        (font_sz + 6.0).min(sr.height() - 4.0),
+                    ),
+                );
+                painter.rect_filled(pill_r, CornerRadius::same(99), col);
+            }
+            painter.text(
+                sr.center(),
+                egui::Align2::CENTER_CENTER,
+                "PEEK",
+                FontId::proportional(font_sz),
+                auto_text,
+            );
+        }
+        TapeStyle::Minimal => {
+            // Ultra-clean matte opaque block with subtle center pill dot (zero text noise!)
+            painter.rect_filled(sr, CornerRadius::same(7), col);
+            painter.rect_stroke(
+                sr,
+                CornerRadius::same(7),
+                Stroke::new(1.0, Color32::from_white_alpha(38)),
+                egui::StrokeKind::Inside,
+            );
+            let bar_w = (sr.width() * 0.22).clamp(14.0, 34.0);
+            let pill = Rect::from_center_size(sr.center(), Vec2::new(bar_w, 3.2));
+            painter.rect_filled(
+                pill,
+                CornerRadius::same(99),
+                auto_text.gamma_multiply(0.55),
+            );
         }
     }
 }
@@ -9110,70 +9492,11 @@ fn draw_page_annotations(
                 rect,
                 color,
                 revealed,
+                style,
                 ..
             } => {
                 let sr = map_normalized_rect(*rect, rotation_steps, page_rect);
-                let col = Color32::from_rgb(color[0], color[1], color[2]);
-                if *revealed {
-                    painter.rect_filled(
-                        sr,
-                        CornerRadius::same(5),
-                        Color32::from_rgba_unmultiplied(color[0], color[1], color[2], 24),
-                    );
-                    painter.rect_stroke(
-                        sr,
-                        CornerRadius::same(5),
-                        Stroke::new(1.5, col.gamma_multiply(0.8)),
-                        egui::StrokeKind::Inside,
-                    );
-                } else {
-                    // 100% opaque Study Tape so answers underneath are completely hidden!
-                    painter.rect_filled(
-                        sr.translate(Vec2::new(0.0, 1.5)),
-                        CornerRadius::same(6),
-                        Color32::from_black_alpha(45),
-                    );
-                    painter.rect_filled(sr, CornerRadius::same(6), col);
-                    // Subtle glossy top highlight strip
-                    let hi = Rect::from_min_max(
-                        sr.min,
-                        Pos2::new(sr.max.x, (sr.min.y + sr.height() * 0.28).min(sr.max.y)),
-                    );
-                    painter.rect_filled(hi, CornerRadius::same(6), Color32::from_white_alpha(26));
-                    painter.rect_stroke(
-                        sr,
-                        CornerRadius::same(6),
-                        Stroke::new(1.1, icons::lerp_color(col, Color32::BLACK, 0.22)),
-                        egui::StrokeKind::Inside,
-                    );
-                    // Auto-contrast pill text (white on rich dark/purple/blue colors, dark on bright yellow)
-                    let luma = 0.299 * color[0] as f32 + 0.587 * color[1] as f32 + 0.114 * color[2] as f32;
-                    let text_col = if luma > 180.0 {
-                        Color32::from_rgb(24, 24, 30)
-                    } else {
-                        Color32::WHITE
-                    };
-                    let pill_bg = if luma > 180.0 {
-                        Color32::from_black_alpha(28)
-                    } else {
-                        Color32::from_black_alpha(48)
-                    };
-                    let font_sz = (sr.height() * 0.42).clamp(9.0, 12.5);
-                    if sr.width() >= 48.0 && sr.height() >= 18.0 {
-                        let pill_r = Rect::from_center_size(
-                            sr.center(),
-                            Vec2::new((font_sz * 4.4).min(sr.width() - 8.0), (font_sz + 6.0).min(sr.height() - 4.0)),
-                        );
-                        painter.rect_filled(pill_r, CornerRadius::same(99), pill_bg);
-                    }
-                    painter.text(
-                        sr.center(),
-                        egui::Align2::CENTER_CENTER,
-                        "PEEK",
-                        FontId::proportional(font_sz),
-                        text_col,
-                    );
-                }
+                draw_study_tape(painter, sr, *color, *revealed, *style);
             }
             AnnotationItem::VoiceNote {
                 pos,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.5.0
+- Rebuilt the Pro Pen / Marker / Hi-Pen / Fountain renderer with non-folding ribbon geometry, seamless rounded caps, 1.15px GPU anti-aliasing fringe, and 3-pass Chaikin smoothing (eliminates dark stripes inside translucent highlighters and stair-step outer edges).
+- Added true 45-degree italic calligraphy nib dynamics with smooth tapered tips for the Fountain pen, and theme-synced default ink color on startup.
+- Added 5 Active Recall Study Tape styles right in the Annotate Dock: Classic, Washi (striped), Neon (dark glow card), Dotted, and Minimal.
+
 ## 6.4.0
 - Smooth GPU ribbon mesh engine for Pro Pen, Marker, Highlighter, and Fountain strokes (no more jagged sawtooth edges or double-darkened overlap blotches).
 - Made Active Recall Study Tape 100% opaque with auto-contrast PEEK pill text so hidden answers stay completely hidden.
