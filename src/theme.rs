@@ -228,19 +228,47 @@ pub fn install_system_unicode_fonts(ctx: &egui::Context) {
     }
 }
 
+pub fn current_palette(ctx: &egui::Context) -> ThemePalette {
+    ctx.data(|d| {
+        d.get_temp::<ThemePalette>(egui::Id::unique("rustpdf_active_palette"))
+            .unwrap_or_else(|| ThemeMode::RustForge.palette())
+    })
+}
+
 pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     let p = mode.palette();
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::unique("rustpdf_active_palette"), p);
+    });
     let mut visuals = if p.is_dark {
         Visuals::dark()
     } else {
         Visuals::light()
     };
     visuals.window_fill = p.window_fill;
+    visuals.window_corner_radius = egui::CornerRadius::same(12);
+    visuals.window_stroke = Stroke::new(1.0, p.border);
+    visuals.window_shadow = egui::Shadow {
+        offset: [0, 8],
+        blur: 24,
+        spread: 0,
+        color: Color32::from_black_alpha(if p.is_dark { 120 } else { 36 }),
+    };
+    visuals.popup_shadow = egui::Shadow {
+        offset: [0, 6],
+        blur: 18,
+        spread: 0,
+        color: Color32::from_black_alpha(if p.is_dark { 110 } else { 30 }),
+    };
     visuals.panel_fill = p.ribbon_bar;
     visuals.widgets.inactive.weak_bg_fill = p.widget_fill;
     visuals.widgets.inactive.bg_fill = p.widget_fill;
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(7);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(7);
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, p.accent_soft);
-    visuals.selection.bg_fill = p.accent.gamma_multiply(0.88);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(7);
+    visuals.widgets.open.corner_radius = egui::CornerRadius::same(7);
+    visuals.selection.bg_fill = p.accent;
     visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
     visuals.hyperlink_color = p.accent_soft;
     visuals.override_text_color = Some(p.text_color);

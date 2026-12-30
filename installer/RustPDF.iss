@@ -1,5 +1,5 @@
 #define MyAppName "Rust PDF"
-#define MyAppVersion "6.2.1"
+#define MyAppVersion "6.3.0"
 #define MyAppPublisher "Rust PDF"
 #define MyAppExeName "RustPDF.exe"
 #define MyAppAssocName "Rust PDF Document"

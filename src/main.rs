@@ -5,6 +5,7 @@ mod app;
 mod audio;
 mod dialogs;
 mod documents;
+mod icons;
 mod ipc;
 mod pdf_engine;
 mod presentation;

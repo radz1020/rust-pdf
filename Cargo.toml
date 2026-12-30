@@ -1,6 +1,6 @@
 [package]
 name = "rust-pdf"
-version = "6.2.1"
+version = "6.3.0"
 edition = "2024"
 description = "Rust PDF - Fast, lightweight native Windows PDF viewer, annotator & signer"
 authors = ["Rust PDF"]

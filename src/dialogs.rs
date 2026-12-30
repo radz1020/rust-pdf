@@ -14,7 +14,10 @@ use crate::v4_tools;
 use egui::{Color32, CornerRadius, Frame, Margin, Pos2, Rect, RichText, Sense, Stroke, TextureHandle, Vec2};
 use std::path::PathBuf;
 
-const ACCENT: Color32 = Color32::from_rgb(234, 88, 12);
+#[inline]
+fn theme_accent(ui: &egui::Ui) -> Color32 {
+    ui.visuals().selection.bg_fill
+}
 
 #[derive(Default)]
 pub struct SignatureStudioState {
@@ -621,7 +624,7 @@ pub fn show_notebook_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -684,7 +687,7 @@ pub fn show_nup_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -761,7 +764,7 @@ pub fn show_qr_dialog(
                                     .strong()
                                     .color(Color32::WHITE),
                             )
-                            .fill(ACCENT),
+                            .fill(theme_accent(ui)),
                         )
                         .clicked()
                     {
@@ -937,7 +940,7 @@ pub fn show_batch_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -1255,7 +1258,7 @@ pub fn show_signature_studio(
                                     .strong()
                                     .color(Color32::WHITE),
                             )
-                            .fill(ACCENT),
+                            .fill(theme_accent(ui)),
                         )
                         .clicked()
                     {
@@ -1310,7 +1313,7 @@ pub fn show_signature_studio(
                                 .strong()
                                 .color(Color32::WHITE),
                         )
-                        .fill(ACCENT),
+                        .fill(theme_accent(ui)),
                     )
                     .clicked()
                 {
@@ -1413,7 +1416,7 @@ pub fn show_merge_dialog(
                                 .strong()
                                 .color(Color32::WHITE),
                         )
-                        .fill(ACCENT),
+                        .fill(theme_accent(ui)),
                     )
                     .clicked()
                 {
@@ -1476,7 +1479,7 @@ pub fn show_split_extract_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -1556,7 +1559,7 @@ pub fn show_export_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -1644,7 +1647,7 @@ pub fn show_watermark_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -1825,7 +1828,7 @@ pub fn show_ocr_dialog(
                                 .strong()
                                 .color(Color32::WHITE),
                         )
-                        .fill(ACCENT),
+                        .fill(theme_accent(ui)),
                     )
                     .clicked()
                 {
@@ -1913,7 +1916,7 @@ pub fn show_compress_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -1999,7 +2002,7 @@ pub fn show_crop_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -2075,7 +2078,7 @@ pub fn show_header_footer_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -2137,7 +2140,7 @@ pub fn show_security_dialog(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -2493,7 +2496,7 @@ pub fn show_study_dock(
                                         ui.label(
                                             RichText::new("Free API key: aistudio.google.com/apikey")
                                                 .size(10.8)
-                                                .color(ACCENT),
+                                                .color(theme_accent(ui)),
                                         );
                                         ui.horizontal(|ui| {
                                             ui.label("Key:");
@@ -2799,7 +2802,7 @@ pub fn show_study_dock(
                                         .strong()
                                         .color(Color32::WHITE),
                                 )
-                                .fill(ACCENT),
+                                .fill(theme_accent(ui)),
                             )
                             .clicked()
                         {
@@ -2915,7 +2918,7 @@ pub fn show_study_dock(
                                     RichText::new("1. Cues / Exam Questions")
                                         .size(11.5)
                                         .strong()
-                                        .color(ACCENT),
+                                        .color(theme_accent(ui)),
                                 );
                                 if ui
                                     .add(
@@ -2933,7 +2936,7 @@ pub fn show_study_dock(
                                     RichText::new("2. Main Notes (Auto-saved per PDF)")
                                         .size(11.5)
                                         .strong()
-                                        .color(ACCENT),
+                                        .color(theme_accent(ui)),
                                 );
                                 if ui
                                     .add(
@@ -2951,7 +2954,7 @@ pub fn show_study_dock(
                                     RichText::new("3. 3-Sentence Summary")
                                         .size(11.5)
                                         .strong()
-                                        .color(ACCENT),
+                                        .color(theme_accent(ui)),
                                 );
                                 if ui
                                     .add(
@@ -3023,12 +3026,12 @@ pub fn show_study_dock(
                             ui.add_space(6.0);
                             Frame::new()
                                 .fill(ui.visuals().faint_bg_color)
-                                .stroke(Stroke::new(1.0, ACCENT.gamma_multiply(0.6)))
+                                .stroke(Stroke::new(1.0, theme_accent(ui).gamma_multiply(0.6)))
                                 .corner_radius(CornerRadius::same(10))
                                 .inner_margin(Margin::same(14))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
-                                    ui.label(RichText::new("QUESTION").size(10.5).strong().color(ACCENT));
+                                    ui.label(RichText::new("QUESTION").size(10.5).strong().color(theme_accent(ui)));
                                     ui.add_space(4.0);
                                     ui.label(RichText::new(&card.front).size(14.0).strong());
                                     if dock.quiz_flipped {
@@ -3054,7 +3057,7 @@ pub fn show_study_dock(
                                                 .strong()
                                                 .color(Color32::WHITE),
                                         )
-                                        .fill(ACCENT)
+                                        .fill(theme_accent(ui))
                                         .min_size(Vec2::new(ui.available_width(), 32.0)),
                                     )
                                     .clicked()
@@ -3131,7 +3134,7 @@ pub fn show_study_dock(
                                                 .strong()
                                                 .color(Color32::WHITE),
                                         )
-                                        .fill(ACCENT),
+                                        .fill(theme_accent(ui)),
                                     )
                                     .clicked()
                                 {
@@ -3164,7 +3167,7 @@ pub fn show_study_dock(
                                                         card.box_level
                                                     ))
                                                     .size(10.8)
-                                                    .color(ACCENT),
+                                                    .color(theme_accent(ui)),
                                                 );
                                                 ui.with_layout(
                                                     egui::Layout::right_to_left(egui::Align::Center),
@@ -3229,7 +3232,7 @@ pub fn show_study_dock(
                             ui.label(
                                 RichText::new(format!("({})", dock.dict_source))
                                     .size(11.0)
-                                    .color(ACCENT),
+                                    .color(theme_accent(ui)),
                             );
                         });
                         ui.add_space(4.0);
@@ -3335,7 +3338,7 @@ pub fn show_citation_dialog(ctx: &egui::Context, st: &mut CitationDialogState) {
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT),
+                    .fill(theme_accent(ui)),
                 )
                 .clicked()
             {
@@ -3397,7 +3400,7 @@ pub fn show_folder_search_dialog(
                                 .strong()
                                 .color(Color32::WHITE),
                         )
-                        .fill(ACCENT),
+                        .fill(theme_accent(ui)),
                     )
                     .clicked()
                     || (resp.has_focus()
@@ -3453,7 +3456,7 @@ pub fn show_folder_search_dialog(
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new(fname).strong().color(ACCENT));
+                                    ui.label(RichText::new(fname).strong().color(theme_accent(ui)));
                                     ui.label(
                                         RichText::new(format!("Page {}", hit.page_index + 1))
                                             .size(11.5)
@@ -3601,7 +3604,7 @@ pub fn show_voice_dialog(
                     RichText::new(format!("Default Voice: {}", def_v.display_label()))
                         .size(13.0)
                         .strong()
-                        .color(ACCENT),
+                        .color(theme_accent(ui)),
                 );
                 if is_speaking {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -3630,12 +3633,12 @@ pub fn show_voice_dialog(
 
                         Frame::new()
                             .fill(if is_def {
-                                ACCENT.gamma_multiply(0.18)
+                                theme_accent(ui).gamma_multiply(0.18)
                             } else {
                                 ui.visuals().faint_bg_color
                             })
                             .stroke(if is_def {
-                                Stroke::new(1.0, ACCENT.gamma_multiply(0.75))
+                                Stroke::new(1.0, theme_accent(ui).gamma_multiply(0.75))
                             } else {
                                 Stroke::NONE
                             })
@@ -3720,7 +3723,7 @@ pub fn show_voice_dialog(
                                                         }),
                                                     )
                                                     .fill(if is_def {
-                                                        ACCENT
+                                                        theme_accent(ui)
                                                     } else {
                                                         Color32::TRANSPARENT
                                                     }),
@@ -3809,7 +3812,7 @@ pub fn show_updates_dialog(
                                         .strong()
                                         .color(Color32::WHITE),
                                     )
-                                    .fill(ACCENT)
+                                    .fill(theme_accent(ui))
                                     .corner_radius(CornerRadius::same(6)),
                                 )
                                 .clicked()

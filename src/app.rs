@@ -9,6 +9,7 @@ use crate::dialogs::{
     VisualDiffState, VoiceDialogState, WatermarkDialogState, WorkspaceDialogState,
 };
 use crate::documents;
+use crate::icons::{self, Icon};
 use crate::ipc;
 use crate::pdf_engine::{
     CharBox, DocMetadata, DocStats, FormFieldInfo, LinkTarget, OutlineItem, PageLink, PageSizePt,
@@ -38,8 +39,6 @@ const MAX_PAGE_TEXTURES: usize = 10;
 const MAX_THUMB_TEXTURES: usize = 48;
 const PAGE_GAP_PT: f32 = 18.0;
 const THUMB_WIDTH_PX: u32 = 176;
-const ACCENT: Color32 = Color32::from_rgb(234, 88, 12);
-const ACCENT_SOFT: Color32 = Color32::from_rgb(251, 146, 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SidebarTab {
@@ -2223,9 +2222,16 @@ impl RustPdfApp {
                                 }
                             });
 
-                        if studio_pill_btn(ui, "Cmd", self.command_palette_open)
-                            .on_hover_text("Command Palette (Ctrl+K)")
-                            .clicked()
+                        if icons::animated_icon_pill(
+                            ui,
+                            "top_cmd",
+                            Icon::Command,
+                            "Cmd",
+                            self.command_palette_open,
+                            pal.accent,
+                        )
+                        .on_hover_text("Command Palette (Ctrl+K)")
+                        .clicked()
                         {
                             self.command_palette_open = !self.command_palette_open;
                             if self.command_palette_open {
@@ -2235,60 +2241,73 @@ impl RustPdfApp {
                         }
 
                         if let Some(avail_ver) = self.updater.available_version_badge() {
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(format!("Update v{avail_ver}"))
-                                            .size(11.3)
-                                            .strong()
-                                            .color(Color32::WHITE),
-                                    )
-                                    .fill(Color32::from_rgb(16, 185, 129))
-                                    .corner_radius(CornerRadius::same(6))
-                                    .min_size(Vec2::new(0.0, 24.0)),
-                                )
-                                .on_hover_text("New Rust PDF update available — click to download & install directly in-app")
-                                .clicked()
+                            if icons::animated_primary_btn(
+                                ui,
+                                "top_upd_avail",
+                                Icon::Updates,
+                                &format!("Update v{avail_ver}"),
+                                Color32::from_rgb(16, 185, 129),
+                                Vec2::new(0.0, 25.0),
+                            )
+                            .on_hover_text("New Rust PDF update available — click to install")
+                            .clicked()
                             {
                                 self.update_dialog.open = true;
                             }
-                        } else if studio_pill_btn(ui, "Updates", self.update_dialog.open)
-                            .on_hover_text(format!("Updates & Version (v{})", updater::CURRENT_VERSION))
-                            .clicked()
+                        } else if icons::animated_icon_pill(
+                            ui,
+                            "top_updates",
+                            Icon::Updates,
+                            "Updates",
+                            self.update_dialog.open,
+                            pal.accent,
+                        )
+                        .on_hover_text(format!("Software Updates (v{})", updater::CURRENT_VERSION))
+                        .clicked()
                         {
                             self.update_dialog.open = !self.update_dialog.open;
                         }
 
                         if has_doc {
-                            if studio_pill_btn(ui, "Save", false)
-                                .on_hover_text("Save edits into PDF (Ctrl+S)")
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "top_save",
+                                Icon::Save,
+                                "Save",
+                                false,
+                                pal.accent,
+                            )
+                            .on_hover_text("Save edits into PDF (Ctrl+S)")
+                            .clicked()
                             {
                                 save_clicked = true;
                             }
                         }
 
-                        if studio_pill_btn(ui, "New", self.notebook_dialog.open)
-                            .on_hover_text("Create Blank/Lined/Dotted/Grid Notebook PDF (Ctrl+N)")
-                            .clicked()
+                        if icons::animated_icon_pill(
+                            ui,
+                            "top_new",
+                            Icon::FilePlus,
+                            "New",
+                            self.notebook_dialog.open,
+                            pal.accent,
+                        )
+                        .on_hover_text("Create Blank/Lined/Dotted/Grid Notebook PDF (Ctrl+N)")
+                        .clicked()
                         {
                             self.notebook_dialog.open = true;
                         }
 
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("Open")
-                                        .size(11.8)
-                                        .strong()
-                                        .color(Color32::WHITE),
-                                )
-                                .fill(pal.accent)
-                                .corner_radius(CornerRadius::same(6))
-                                .min_size(Vec2::new(50.0, 24.0)),
-                            )
-                            .on_hover_text("Open PDF, PPTX, ODP, DOCX, MD, or TXT (Ctrl+O)")
-                            .clicked()
+                        if icons::animated_primary_btn(
+                            ui,
+                            "top_open",
+                            Icon::FolderOpen,
+                            "Open",
+                            pal.accent,
+                            Vec2::new(66.0, 25.0),
+                        )
+                        .on_hover_text("Open PDF, PPTX, ODP, DOCX, MD, or TXT (Ctrl+O)")
+                        .clicked()
                         {
                             open_clicked = true;
                         }
@@ -2746,28 +2765,49 @@ impl RustPdfApp {
                             }
                         });
 
-                        // Right side: 4 Clean Primary Mode Toggles
+                        // Right side: 4 Clean Animated Icon Mode Toggles
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = 5.0;
 
-                            if studio_pill_btn(ui, "Present", self.slideshow_mode)
-                                .on_hover_text("Presenter Slideshow Mode (F5)")
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "mode_present",
+                                Icon::Present,
+                                "Present",
+                                self.slideshow_mode,
+                                pal.accent,
+                            )
+                            .on_hover_text("Presenter Slideshow Mode (F5)")
+                            .clicked()
                             {
                                 toggle_slideshow_clicked = true;
                             }
 
-                            if studio_pill_btn(ui, "Study", self.study_dock.open)
-                                .on_hover_text("Open Study Dock: Translate, Cornell Notes, Flashcards & Dictionary")
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "mode_study",
+                                Icon::Study,
+                                "Study",
+                                self.study_dock.open,
+                                pal.accent,
+                            )
+                            .on_hover_text("Open Study Dock: Translate, Cornell Notes, Flashcards & Dictionary")
+                            .clicked()
                             {
                                 self.study_dock.open = !self.study_dock.open;
                             }
 
                             let search_open = self.tabs[self.active_tab].search_open;
-                            if studio_pill_btn(ui, "Find", search_open)
-                                .on_hover_text("Find text or Regex (Ctrl+F)")
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "mode_find",
+                                Icon::Search,
+                                "Find",
+                                search_open,
+                                pal.accent,
+                            )
+                            .on_hover_text("Find text or Regex (Ctrl+F)")
+                            .clicked()
                             {
                                 let tab = &mut self.tabs[self.active_tab];
                                 tab.search_open = !tab.search_open;
@@ -2776,9 +2816,16 @@ impl RustPdfApp {
                                 }
                             }
 
-                            if studio_pill_btn(ui, "Annotate", self.annotate_dock_open)
-                                .on_hover_text("Toggle Floating Annotate & Study Tape Dock (A)")
-                                .clicked()
+                            if icons::animated_icon_pill(
+                                ui,
+                                "mode_annotate",
+                                Icon::Pen,
+                                "Annotate",
+                                self.annotate_dock_open,
+                                pal.accent,
+                            )
+                            .on_hover_text("Toggle Floating Annotate & Pro Pen Dock (A)")
+                            .clicked()
                             {
                                 self.annotate_dock_open = !self.annotate_dock_open;
                             }
@@ -3185,7 +3232,7 @@ impl RustPdfApp {
                             format!("{} / {}", tab.active_hit + 1, count)
                         };
                         ui.label(RichText::new(label).size(12.0).color(if count == 0 {
-                            ACCENT_SOFT
+                            ui.visuals().hyperlink_color
                         } else {
                             ui.visuals().weak_text_color()
                         }));
@@ -3283,42 +3330,30 @@ impl RustPdfApp {
         }
         let pal = self.config.theme.palette();
 
-        // Slim Left Activity Rail (54px) — clean VS Code / Obsidian style; NEVER wraps!
+        // Slim Left Activity Rail (56px) — crisp GPU vector icons + smooth animated active indicator
         egui::Panel::left("activity_rail")
-            .exact_size(54.0)
+            .exact_size(56.0)
             .frame(
                 Frame::new()
                     .fill(pal.tab_bar)
                     .stroke(Stroke::new(1.0, pal.border.gamma_multiply(0.75)))
-                    .inner_margin(Margin::symmetric(4, 8)),
+                    .inner_margin(Margin::symmetric(5, 10)),
             )
             .show(ui, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    for (tab_kind, label, tip) in [
-                        (SidebarTab::Thumbnails, "Pg", "Page Thumbnails (Ctrl/Shift+Click to multi-select)"),
-                        (SidebarTab::Outline, "TOC", "Table of Contents"),
-                        (SidebarTab::Notes, "Note", "Highlights & Study Notes Hub (Markdown Export)"),
-                        (SidebarTab::Bookmarks, "Mark", "Saved Bookmarks"),
-                        (SidebarTab::Search, "Find", "Document Search Results"),
+                    for (tab_kind, icon, label, tip) in [
+                        (SidebarTab::Thumbnails, Icon::Pages, "Pages", "Page Thumbnails (Ctrl/Shift+Click to multi-select)"),
+                        (SidebarTab::Outline, Icon::Outline, "TOC", "Table of Contents"),
+                        (SidebarTab::Notes, Icon::Notes, "Notes", "Highlights & Study Notes Hub (Markdown Export)"),
+                        (SidebarTab::Bookmarks, Icon::Bookmark, "Marks", "Saved Bookmarks"),
+                        (SidebarTab::Search, Icon::Search, "Find", "Document Search Results"),
                     ] {
                         let active = self.config.show_sidebar && self.sidebar_tab == tab_kind;
-                        let text = if active {
-                            RichText::new(label).size(10.8).strong().color(Color32::WHITE)
-                        } else {
-                            RichText::new(label)
-                                .size(10.8)
-                                .color(ui.visuals().weak_text_color())
-                        };
-                        let mut btn = egui::Button::new(text)
-                            .corner_radius(CornerRadius::same(7))
-                            .min_size(Vec2::new(44.0, 28.0));
-                        btn = if active {
-                            btn.fill(pal.accent)
-                        } else {
-                            btn.fill(Color32::TRANSPARENT)
-                        };
-                        if ui.add(btn).on_hover_text(tip).clicked() {
+                        if icons::animated_rail_btn(ui, label, icon, label, active, pal.accent)
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
                             if active {
                                 self.config.show_sidebar = false;
                             } else {
@@ -3329,21 +3364,20 @@ impl RustPdfApp {
                         }
                     }
 
+                    ui.add_space(4.0);
                     ui.separator();
+                    ui.add_space(4.0);
 
-                    // Quick Course-Folder Search button right in the rail
-                    let folder_btn = egui::Button::new(
-                        RichText::new("Lib")
-                            .size(10.8)
-                            .color(ui.visuals().weak_text_color()),
+                    if icons::animated_rail_btn(
+                        ui,
+                        "Library",
+                        Icon::FolderSearch,
+                        "Library",
+                        self.folder_search_dialog.open,
+                        pal.accent,
                     )
-                    .fill(Color32::TRANSPARENT)
-                    .corner_radius(CornerRadius::same(7))
-                    .min_size(Vec2::new(44.0, 28.0));
-                    if ui
-                        .add(folder_btn)
-                        .on_hover_text("Search All PDFs in Course Folder")
-                        .clicked()
+                    .on_hover_text("Search All PDFs in Course Folder")
+                    .clicked()
                     {
                         self.folder_search_dialog.open = true;
                     }
@@ -3899,7 +3933,7 @@ impl RustPdfApp {
                                                 item.page_index == Some(tab.current_page);
                                             let text = RichText::new(&item.title).size(12.2).color(
                                                 if is_active {
-                                                    ACCENT_SOFT
+                                                    pal.accent_soft
                                                 } else {
                                                     ui.visuals().text_color()
                                                 },
@@ -4013,7 +4047,7 @@ impl RustPdfApp {
                                 RichText::new(format!("{} matches", tab.search_hits.len()))
                                     .size(11.5)
                                     .strong()
-                                    .color(ACCENT_SOFT),
+                                    .color(pal.accent_soft),
                             );
                             ui.add_space(4.0);
                             let mut clicked_hit: Option<(usize, usize)> = None;
@@ -4025,11 +4059,11 @@ impl RustPdfApp {
                                         let active = idx == tab.active_hit;
                                         let card = Frame::new()
                                             .fill(if active {
-                                                ACCENT.gamma_multiply(0.28)
+                                                pal.accent.gamma_multiply(0.26)
                                             } else {
                                                 Color32::TRANSPARENT
                                             })
-                                            .corner_radius(CornerRadius::same(5))
+                                            .corner_radius(CornerRadius::same(6))
                                             .inner_margin(Margin::symmetric(6, 5));
                                         let r = card
                                             .show(ui, |ui| {
@@ -4041,7 +4075,7 @@ impl RustPdfApp {
                                                     ))
                                                     .size(11.0)
                                                     .strong()
-                                                    .color(ACCENT_SOFT),
+                                                    .color(pal.accent_soft),
                                                 );
                                                 ui.label(
                                                     RichText::new(&hit.snippet).size(11.8),
@@ -4292,90 +4326,151 @@ impl RustPdfApp {
         let pal = self.config.theme.palette();
 
         ui.vertical_centered(|ui| {
-            ui.add_space((ui.available_height() * 0.08).max(22.0));
+            ui.add_space((ui.available_height() * 0.06).max(20.0));
 
             Frame::new()
                 .fill(pal.card_bg)
                 .stroke(Stroke::new(1.0, pal.border))
-                .corner_radius(CornerRadius::same(16))
+                .corner_radius(CornerRadius::same(18))
+                .shadow(egui::Shadow {
+                    offset: [0, 12],
+                    blur: 32,
+                    spread: 0,
+                    color: Color32::from_black_alpha(if pal.is_dark { 90 } else { 24 }),
+                })
                 .inner_margin(Margin::symmetric(36, 30))
                 .show(ui, |ui| {
                     ui.set_max_width(620.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(
-                            RichText::new("Rust PDF")
-                                .size(34.0)
-                                .strong()
-                                .color(pal.accent_soft),
+                        // Crisp painted vector emblem badge
+                        let (emblem_rect, _) =
+                            ui.allocate_exact_size(Vec2::splat(52.0), Sense::hover());
+                        ui.painter().circle_filled(
+                            emblem_rect.center(),
+                            26.0,
+                            pal.accent.gamma_multiply(0.16),
                         );
+                        ui.painter().circle_stroke(
+                            emblem_rect.center(),
+                            25.5,
+                            Stroke::new(1.2, pal.accent.gamma_multiply(0.55)),
+                        );
+                        icons::paint_icon(
+                            ui.painter(),
+                            emblem_rect.shrink(13.0),
+                            Icon::Document,
+                            pal.accent_soft,
+                        );
+                        ui.add_space(10.0);
+
+                        ui.horizontal(|ui| {
+                            let title_w = 152.0;
+                            let ver_w = 54.0;
+                            let pad = ((ui.available_width() - title_w - ver_w) * 0.5).max(0.0);
+                            ui.add_space(pad);
+                            ui.label(
+                                RichText::new("Rust PDF")
+                                    .size(32.0)
+                                    .strong()
+                                    .color(ui.visuals().text_color()),
+                            );
+                            ui.add_space(6.0);
+                            Frame::new()
+                                .fill(pal.accent.gamma_multiply(0.18))
+                                .stroke(Stroke::new(1.0, pal.accent.gamma_multiply(0.55)))
+                                .corner_radius(CornerRadius::same(99))
+                                .inner_margin(Margin::symmetric(9, 3))
+                                .show(ui, |ui| {
+                                    ui.label(
+                                        RichText::new(format!("v{}", updater::CURRENT_VERSION))
+                                            .size(11.0)
+                                            .strong()
+                                            .color(pal.accent_soft),
+                                    );
+                                });
+                        });
                         ui.add_space(4.0);
                         ui.label(
                             RichText::new(
-                                "Native Windows PDF, Presentation & Student Study Studio",
+                                "Fast native Windows PDF, Presentation & Student Study Studio",
                             )
-                            .size(13.2)
+                            .size(12.8)
                             .color(ui.visuals().weak_text_color()),
                         );
-                        ui.add_space(20.0);
+                        ui.add_space(22.0);
 
-                        // Clean 4-tile quick action row
+                        // Elevated 4-tile animated vector-icon action grid
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.0;
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new("Open File...")
-                                            .size(13.0)
-                                            .strong()
-                                            .color(Color32::WHITE),
-                                    )
-                                    .fill(pal.accent)
-                                    .corner_radius(CornerRadius::same(8))
-                                    .min_size(Vec2::new(136.0, 38.0)),
-                                )
-                                .clicked()
+                            ui.spacing_mut().item_spacing.x = 10.0;
+                            if icons::welcome_action_tile(
+                                ui,
+                                "w_open",
+                                Icon::FolderOpen,
+                                "Open File",
+                                "PDF, PPTX, DOCX  •  Ctrl+O",
+                                true,
+                                pal.accent,
+                                pal.card_row_bg,
+                                pal.border,
+                            )
+                            .clicked()
                             {
                                 open_clicked = true;
                             }
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("New Notebook").size(12.6))
-                                        .corner_radius(CornerRadius::same(8))
-                                        .min_size(Vec2::new(128.0, 38.0)),
-                                )
-                                .clicked()
+                            if icons::welcome_action_tile(
+                                ui,
+                                "w_notebook",
+                                Icon::FilePlus,
+                                "New Notebook",
+                                "Blank / Lined  •  Ctrl+N",
+                                false,
+                                pal.accent,
+                                pal.card_row_bg,
+                                pal.border,
+                            )
+                            .clicked()
                             {
                                 self.notebook_dialog.open = true;
                             }
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("Search Folder").size(12.6))
-                                        .corner_radius(CornerRadius::same(8))
-                                        .min_size(Vec2::new(128.0, 38.0)),
-                                )
-                                .on_hover_text("Search across all lecture PDFs in a course folder")
-                                .clicked()
+                            if icons::welcome_action_tile(
+                                ui,
+                                "w_folder",
+                                Icon::FolderSearch,
+                                "Search Folder",
+                                "Multi-PDF Course Search",
+                                false,
+                                pal.accent,
+                                pal.card_row_bg,
+                                pal.border,
+                            )
+                            .on_hover_text("Search across all lecture PDFs in a course folder")
+                            .clicked()
                             {
                                 self.folder_search_dialog.open = true;
                             }
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("Batch Studio").size(12.6))
-                                        .corner_radius(CornerRadius::same(8))
-                                        .min_size(Vec2::new(120.0, 38.0)),
-                                )
-                                .clicked()
+                            if icons::welcome_action_tile(
+                                ui,
+                                "w_batch",
+                                Icon::Layers,
+                                "Batch Studio",
+                                "Multi-File Queue Tools",
+                                false,
+                                pal.accent,
+                                pal.card_row_bg,
+                                pal.border,
+                            )
+                            .clicked()
                             {
                                 self.batch_dialog.open = true;
                             }
                         });
 
-                        ui.add_space(10.0);
+                        ui.add_space(12.0);
                         ui.label(
                             RichText::new(
-                                "Drop PDF, PPTX, ODP, DOCX, Markdown or TXT here  •  Ctrl+K Command Palette",
+                                "Drop any PDF, PPTX, ODP, DOCX, Markdown or TXT here  •  Press Ctrl+K for Command Palette",
                             )
-                            .size(11.4)
+                            .size(11.2)
                             .color(ui.visuals().weak_text_color()),
                         );
                     });
@@ -4383,16 +4478,16 @@ impl RustPdfApp {
                     if !self.config.recent_files.is_empty() {
                         ui.add_space(18.0);
                         ui.separator();
-                        ui.add_space(8.0);
+                        ui.add_space(10.0);
                         ui.label(
                             RichText::new("Continue Reading")
-                                .size(12.0)
+                                .size(11.8)
                                 .strong()
                                 .color(ui.visuals().weak_text_color()),
                         );
                         ui.add_space(6.0);
 
-                        for rf in self.config.recent_files.iter().take(5) {
+                        for (idx, rf) in self.config.recent_files.iter().take(5).enumerate() {
                             let name = rf
                                 .path
                                 .file_name()
@@ -4404,37 +4499,94 @@ impl RustPdfApp {
                                 .map(|p| p.display().to_string())
                                 .unwrap_or_default();
 
+                            let row_id = ui.scope_id().with(("recent_row", idx));
+                            let prev_hov = ui
+                                .ctx()
+                                .data(|d| d.get_temp::<bool>(row_id).unwrap_or(false));
+                            let hov_t = ui
+                                .ctx()
+                                .animate_bool_with_time(row_id.with("anim"), prev_hov, 0.16);
+                            let row_fill = icons::lerp_color(
+                                pal.card_row_bg,
+                                pal.accent.gamma_multiply(0.14),
+                                hov_t,
+                            );
+                            let row_stroke = Stroke::new(
+                                1.0,
+                                icons::lerp_color(
+                                    Color32::TRANSPARENT,
+                                    pal.accent.gamma_multiply(0.65),
+                                    hov_t,
+                                ),
+                            );
+
                             let row_resp = Frame::new()
-                                .corner_radius(CornerRadius::same(8))
+                                .corner_radius(CornerRadius::same(9))
+                                .stroke(row_stroke)
                                 .inner_margin(Margin::symmetric(12, 8))
-                                .fill(pal.card_row_bg)
+                                .fill(row_fill)
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     ui.horizontal(|ui| {
+                                        let (ic_r, _) = ui.allocate_exact_size(
+                                            Vec2::splat(26.0),
+                                            Sense::hover(),
+                                        );
+                                        ui.painter().rect_filled(
+                                            ic_r,
+                                            CornerRadius::same(6),
+                                            pal.accent.gamma_multiply(0.16),
+                                        );
+                                        icons::paint_icon(
+                                            ui.painter(),
+                                            ic_r.shrink(5.5),
+                                            Icon::Document,
+                                            pal.accent_soft,
+                                        );
+                                        ui.add_space(4.0);
                                         ui.vertical(|ui| {
-                                            ui.label(RichText::new(name).size(12.6).strong());
+                                            ui.label(RichText::new(name).size(12.5).strong());
                                             ui.label(
-                                                RichText::new(truncate_middle(&parent, 52))
-                                                    .size(10.8)
+                                                RichText::new(truncate_middle(&parent, 48))
+                                                    .size(10.6)
                                                     .color(ui.visuals().weak_text_color()),
                                             );
                                         });
                                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                             if rf.page_count > 0 {
-                                                let pct = (((rf.last_page + 1) as f32
+                                                let frac = ((rf.last_page + 1) as f32
                                                     / rf.page_count as f32)
-                                                    * 100.0)
-                                                    .round()
-                                                    as u32;
-                                                ui.label(
-                                                    RichText::new(format!(
-                                                        "p.{}/{} ({pct}%)",
-                                                        rf.last_page + 1,
-                                                        rf.page_count
-                                                    ))
-                                                    .size(11.2)
-                                                    .color(pal.accent_soft),
-                                                );
+                                                    .clamp(0.0, 1.0);
+                                                let pct = (frac * 100.0).round() as u32;
+                                                ui.vertical(|ui| {
+                                                    ui.label(
+                                                        RichText::new(format!(
+                                                            "p.{}/{} ({pct}%)",
+                                                            rf.last_page + 1,
+                                                            rf.page_count
+                                                        ))
+                                                        .size(11.0)
+                                                        .color(pal.accent_soft),
+                                                    );
+                                                    let (bar_r, _) = ui.allocate_exact_size(
+                                                        Vec2::new(66.0, 3.5),
+                                                        Sense::hover(),
+                                                    );
+                                                    ui.painter().rect_filled(
+                                                        bar_r,
+                                                        CornerRadius::same(2),
+                                                        pal.border.gamma_multiply(0.6),
+                                                    );
+                                                    let fill_r = Rect::from_min_size(
+                                                        bar_r.min,
+                                                        Vec2::new(bar_r.width() * frac, bar_r.height()),
+                                                    );
+                                                    ui.painter().rect_filled(
+                                                        fill_r,
+                                                        CornerRadius::same(2),
+                                                        pal.accent,
+                                                    );
+                                                });
                                             }
                                         });
                                     });
@@ -4442,6 +4594,11 @@ impl RustPdfApp {
                                 .response
                                 .interact(Sense::click());
 
+                            ui.ctx()
+                                .data_mut(|d| d.insert_temp(row_id, row_resp.hovered()));
+                            if row_resp.hovered() {
+                                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                            }
                             if row_resp.clicked() {
                                 open_recent = Some(rf.path.clone());
                             }
@@ -4449,25 +4606,42 @@ impl RustPdfApp {
                         }
                     }
 
-                    // Compact theme color dots footer
+                    // Interactive animated theme swatch bar
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         ui.label(
-                            RichText::new("Theme:")
+                            RichText::new(format!("Theme — {}", self.config.theme.label()))
                                 .size(11.2)
                                 .color(ui.visuals().weak_text_color()),
                         );
+                        ui.add_space(6.0);
                         for &mode in ThemeMode::ALL {
                             let mp = mode.palette();
                             let active = self.config.theme == mode;
                             let (r, resp) =
-                                ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                            ui.painter().circle_filled(r.center(), 6.0, mp.accent);
-                            if active {
+                                ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                            if resp.hovered() {
+                                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                            }
+                            let ht = ui.ctx().animate_bool_with_time(
+                                ui.scope_id().with(("theme_dot", mode.label())),
+                                resp.hovered() || active,
+                                0.16,
+                            );
+                            ui.painter()
+                                .circle_filled(r.center(), 5.5 + ht * 1.2, mp.accent);
+                            if ht > 0.05 {
                                 ui.painter().circle_stroke(
                                     r.center(),
-                                    7.5,
-                                    Stroke::new(1.8, ui.visuals().strong_text_color()),
+                                    7.8,
+                                    Stroke::new(
+                                        1.6,
+                                        if active {
+                                            ui.visuals().strong_text_color()
+                                        } else {
+                                            mp.accent.gamma_multiply(0.7 * ht)
+                                        },
+                                    ),
                                 );
                             }
                             if resp.on_hover_text(mode.label()).clicked() {
@@ -4557,7 +4731,7 @@ impl RustPdfApp {
                             Frame::new()
                                 .fill(ui.visuals().faint_bg_color)
                                 .stroke(if is_cur {
-                                    Stroke::new(2.0, ACCENT)
+                                    Stroke::new(2.0, ui.visuals().selection.bg_fill)
                                 } else {
                                     Stroke::new(1.0, Color32::from_gray(70))
                                 })
@@ -4865,7 +5039,11 @@ impl RustPdfApp {
         }
         if let Some(err) = &tab.error {
             ui.centered_and_justified(|ui| {
-                ui.label(RichText::new(err).color(ACCENT_SOFT).size(14.0));
+                ui.label(
+                    RichText::new(err)
+                        .color(ui.visuals().hyperlink_color)
+                        .size(14.0),
+                );
             });
             return;
         }
@@ -5219,6 +5397,7 @@ impl RustPdfApp {
                 );
 
                 // 3. Draw search highlights
+                let pal = crate::theme::current_palette(ctx);
                 if tab.search_open && !tab.search_hits.is_empty() {
                     for (hit_idx, hit) in tab.search_hits.iter().enumerate() {
                         if hit.page_index != p {
@@ -5226,7 +5405,12 @@ impl RustPdfApp {
                         }
                         let is_active = hit_idx == tab.active_hit;
                         let fill = if is_active {
-                            Color32::from_rgba_unmultiplied(255, 145, 0, 115)
+                            Color32::from_rgba_unmultiplied(
+                                pal.accent.r(),
+                                pal.accent.g(),
+                                pal.accent.b(),
+                                120,
+                            )
                         } else {
                             Color32::from_rgba_unmultiplied(255, 224, 66, 90)
                         };
@@ -5237,10 +5421,15 @@ impl RustPdfApp {
                     }
                 }
 
-                // 4. Draw text selection highlights
+                // 4. Draw text selection highlights (synced to active theme accent!)
                 if let Some((sel_p, _, sel_rects)) = tab.selected_text_and_rects() {
                     if sel_p == p {
-                        let sel_fill = Color32::from_rgba_unmultiplied(59, 130, 246, 85);
+                        let sel_fill = Color32::from_rgba_unmultiplied(
+                            pal.accent.r(),
+                            pal.accent.g(),
+                            pal.accent.b(),
+                            84,
+                        );
                         for r in sel_rects {
                             let hrect = map_normalized_rect(r, tab.rotation_steps, rect);
                             painter.rect_filled(hrect, CornerRadius::same(2), sel_fill);
@@ -5264,15 +5453,20 @@ impl RustPdfApp {
                                 })
                                 .unwrap_or(false);
                             let stroke = if is_hovered {
-                                Stroke::new(1.8, ui.visuals().selection.bg_fill)
+                                Stroke::new(1.8, pal.accent)
                             } else {
-                                Stroke::new(1.0, Color32::from_rgba_unmultiplied(59, 130, 246, 130))
+                                Stroke::new(1.0, pal.accent_soft.gamma_multiply(0.55))
                             };
                             if is_hovered {
                                 painter.rect_filled(
                                     tr,
                                     CornerRadius::same(2),
-                                    Color32::from_rgba_unmultiplied(234, 88, 12, 34),
+                                    Color32::from_rgba_unmultiplied(
+                                        pal.accent.r(),
+                                        pal.accent.g(),
+                                        pal.accent.b(),
+                                        34,
+                                    ),
                                 );
                             }
                             painter.rect_stroke(
@@ -5354,7 +5548,7 @@ impl RustPdfApp {
                                                 }
                                             ))
                                             .strong()
-                                            .color(ACCENT_SOFT),
+                                            .color(pal.accent_soft),
                                         );
                                         if !label.trim().is_empty() {
                                             ui.label(label);
@@ -5458,7 +5652,7 @@ impl RustPdfApp {
                                                         ))
                                                         .size(11.5)
                                                         .strong()
-                                                        .color(ACCENT_SOFT),
+                                                        .color(pal.accent_soft),
                                                     );
                                                     ui.label(RichText::new(ref_text).size(12.0));
                                                 });
@@ -5925,12 +6119,17 @@ impl RustPdfApp {
                                 painter.rect_filled(
                                     srect,
                                     CornerRadius::ZERO,
-                                    Color32::from_rgba_unmultiplied(225, 29, 72, 35),
+                                    Color32::from_rgba_unmultiplied(
+                                        pal.accent.r(),
+                                        pal.accent.g(),
+                                        pal.accent.b(),
+                                        38,
+                                    ),
                                 );
                                 painter.rect_stroke(
                                     srect,
                                     CornerRadius::ZERO,
-                                    Stroke::new(1.8, ACCENT),
+                                    Stroke::new(1.8, pal.accent),
                                     egui::StrokeKind::Outside,
                                 );
                             }
@@ -6258,16 +6457,16 @@ impl RustPdfApp {
                             fg.rect_stroke(
                                 lr.expand(1.0),
                                 CornerRadius::same(10),
-                                Stroke::new(2.2, ACCENT),
+                                Stroke::new(2.2, pal.accent),
                                 egui::StrokeKind::Outside,
                             );
                             fg.line_segment(
                                 [Pos2::new(lr.center().x - 8.0, lr.center().y), Pos2::new(lr.center().x + 8.0, lr.center().y)],
-                                Stroke::new(1.0, Color32::from_rgba_unmultiplied(234, 88, 12, 160)),
+                                Stroke::new(1.0, pal.accent.gamma_multiply(0.65)),
                             );
                             fg.line_segment(
                                 [Pos2::new(lr.center().x, lr.center().y - 8.0), Pos2::new(lr.center().x, lr.center().y + 8.0)],
-                                Stroke::new(1.0, Color32::from_rgba_unmultiplied(234, 88, 12, 160)),
+                                Stroke::new(1.0, pal.accent.gamma_multiply(0.65)),
                             );
                         }
                     }
@@ -6323,71 +6522,116 @@ impl RustPdfApp {
             }
         });
 
-        // Floating quick-action pill when text is selected!
+        // Animated, theme-synced floating quick-action bar when text is selected!
+        let pal_bar = crate::theme::current_palette(ctx);
+        let has_sel_bar =
+            matches!(active_tool, ActiveTool::Select) && tab.selected_text_and_rects().is_some();
+        let bar_anim = ctx.animate_bool_with_time(
+            egui::Id::unique("sel_quick_bar_anim"),
+            has_sel_bar,
+            0.18,
+        );
         let mut quick_bar_rect: Option<Rect> = None;
         if matches!(active_tool, ActiveTool::Select) {
             if let Some((sel_p, sel_text, sel_rects)) = tab.selected_text_and_rects() {
                 let mut clear_sel = false;
+                let slide_y = 70.0 + 14.0 * bar_anim;
                 let area_resp = egui::Area::new(egui::Id::unique("sel_quick_bar"))
-                    .anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, 82.0))
+                    .anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, slide_y))
                     .show(ctx, |ui| {
                         Frame::new()
-                            .fill(Color32::from_rgba_unmultiplied(22, 24, 31, 246))
-                            .stroke(Stroke::new(1.0, ACCENT.gamma_multiply(0.75)))
-                            .corner_radius(CornerRadius::same(10))
+                            .fill(pal_bar.card_bg.gamma_multiply(0.98))
+                            .stroke(Stroke::new(1.2, pal_bar.accent.gamma_multiply(0.75)))
+                            .corner_radius(CornerRadius::same(11))
+                            .shadow(egui::Shadow {
+                                offset: [0, 8],
+                                blur: 22,
+                                spread: 0,
+                                color: Color32::from_black_alpha(if pal_bar.is_dark { 130 } else { 42 }),
+                            })
                             .inner_margin(Margin::symmetric(10, 6))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 5.0;
-                                    if ui
-                                        .add(
-                                            egui::Button::new(
-                                                RichText::new("Translate")
-                                                    .size(11.4)
-                                                    .strong()
-                                                    .color(Color32::WHITE),
-                                            )
-                                            .fill(ACCENT)
-                                            .corner_radius(CornerRadius::same(5)),
-                                        )
-                                        .clicked()
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_translate",
+                                        Icon::Translate,
+                                        "Translate",
+                                        true,
+                                        pal_bar.accent,
+                                    )
+                                    .clicked()
                                     {
                                         translate_req = Some(sel_text.clone());
                                         clear_sel = true;
                                     }
-                                    if ui
-                                        .small_button("Read")
-                                        .on_hover_text("Read selected text aloud using your Default Voice")
-                                        .clicked()
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_read",
+                                        Icon::Volume,
+                                        "Read",
+                                        false,
+                                        pal_bar.accent,
+                                    )
+                                    .on_hover_text("Read selected text aloud using your Default Voice")
+                                    .clicked()
                                     {
                                         read_sel_req = Some(sel_text.clone());
                                         clear_sel = true;
                                     }
-                                    if ui
-                                        .small_button("Define")
-                                        .on_hover_text("Look up word or concept in Dictionary / Wikipedia")
-                                        .clicked()
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_define",
+                                        Icon::Sparkle,
+                                        "Define",
+                                        false,
+                                        pal_bar.accent,
+                                    )
+                                    .on_hover_text("Look up word or concept in Dictionary / Wikipedia")
+                                    .clicked()
                                     {
                                         define_req = Some(sel_text.clone());
                                         clear_sel = true;
                                     }
-                                    if ui
-                                        .small_button("Make Card")
-                                        .on_hover_text("Create an Anki/Quiz flashcard from this selection")
-                                        .clicked()
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_card",
+                                        Icon::Card,
+                                        "Card",
+                                        false,
+                                        pal_bar.accent,
+                                    )
+                                    .on_hover_text("Create an Anki/Quiz flashcard from this selection")
+                                    .clicked()
                                     {
                                         make_card_req = Some((sel_p, sel_text.clone()));
                                         clear_sel = true;
                                     }
-                                    if ui
-                                        .small_button("+ Notes")
-                                        .on_hover_text("Append quote with clickable [p. N] link to Cornell Scratchpad")
-                                        .clicked()
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_notes",
+                                        Icon::Notes,
+                                        "Notes",
+                                        false,
+                                        pal_bar.accent,
+                                    )
+                                    .on_hover_text("Append quote with clickable [p. N] link to Cornell Scratchpad")
+                                    .clicked()
                                     {
                                         send_notes_req = Some((sel_p, sel_text.clone()));
                                         clear_sel = true;
                                     }
-                                    if ui.small_button("Copy").clicked() {
+                                    if icons::quick_bar_btn(
+                                        ui,
+                                        "qb_copy",
+                                        Icon::Copy,
+                                        "Copy",
+                                        false,
+                                        pal_bar.accent,
+                                    )
+                                    .clicked()
+                                    {
                                         if let Ok(mut cb) = arboard::Clipboard::new() {
                                             let _ = cb.set_text(sel_text.clone());
                                             toast_msg =
@@ -6396,21 +6640,40 @@ impl RustPdfApp {
                                         clear_sel = true;
                                     }
                                     ui.separator();
-                                    for (col, tip) in [
+                                    for (ci, (col, tip)) in [
                                         ([250, 204, 21, 140], legend.yellow.as_str()),
                                         ([34, 197, 94, 140], legend.green.as_str()),
                                         ([56, 189, 248, 140], legend.cyan.as_str()),
                                         ([244, 63, 94, 140], legend.pink.as_str()),
-                                    ] {
+                                    ]
+                                    .into_iter()
+                                    .enumerate()
+                                    {
                                         let (dr, dresp) = ui.allocate_exact_size(
-                                            Vec2::splat(16.0),
+                                            Vec2::splat(18.0),
                                             Sense::click(),
                                         );
+                                        if dresp.hovered() {
+                                            ctx.set_cursor_icon(CursorIcon::PointingHand);
+                                        }
+                                        let dht = ctx.animate_bool_with_time(
+                                            egui::Id::unique(("qb_hi_dot", ci)),
+                                            dresp.hovered(),
+                                            0.14,
+                                        );
+                                        let dot_col = Color32::from_rgb(col[0], col[1], col[2]);
                                         ui.painter().circle_filled(
                                             dr.center(),
-                                            6.5,
-                                            Color32::from_rgb(col[0], col[1], col[2]),
+                                            6.0 + dht * 1.4,
+                                            dot_col,
                                         );
+                                        if dht > 0.05 {
+                                            ui.painter().circle_stroke(
+                                                dr.center(),
+                                                8.2,
+                                                Stroke::new(1.4, dot_col.gamma_multiply(0.85 * dht)),
+                                            );
+                                        }
                                         if dresp
                                             .on_hover_text(format!("Highlight: {tip}"))
                                             .clicked()
@@ -6495,7 +6758,7 @@ impl RustPdfApp {
                                 egui::Button::new(
                                     RichText::new("Place on Page").strong().color(Color32::WHITE),
                                 )
-                                .fill(ACCENT),
+                                .fill(pal_bar.accent),
                             )
                             .clicked()
                             && !ptb.input.trim().is_empty()
@@ -6636,11 +6899,11 @@ impl RustPdfApp {
                     fg.rect_filled(bot_r, CornerRadius::ZERO, dim);
                     fg.line_segment(
                         [Pos2::new(vr.min.x, top_r.max.y), Pos2::new(vr.max.x, top_r.max.y)],
-                        Stroke::new(1.0, ACCENT.gamma_multiply(0.65)),
+                        Stroke::new(1.0, pal_bar.accent.gamma_multiply(0.65)),
                     );
                     fg.line_segment(
                         [Pos2::new(vr.min.x, bot_r.min.y), Pos2::new(vr.max.x, bot_r.min.y)],
-                        Stroke::new(1.0, ACCENT.gamma_multiply(0.65)),
+                        Stroke::new(1.0, pal_bar.accent.gamma_multiply(0.65)),
                     );
                 }
             }
@@ -6653,8 +6916,8 @@ impl RustPdfApp {
                 egui::Id::unique("middle_autoscroll_compass"),
             ));
             let r = 15.0f32;
-            fg.circle_filled(anchor, r, Color32::from_rgba_unmultiplied(24, 26, 34, 225));
-            fg.circle_stroke(anchor, r, Stroke::new(1.5, ACCENT));
+            fg.circle_filled(anchor, r, pal_bar.card_bg.gamma_multiply(0.95));
+            fg.circle_stroke(anchor, r, Stroke::new(1.5, pal_bar.accent));
             fg.circle_filled(anchor, 2.8, Color32::WHITE);
             let arrow_col = Color32::from_rgba_unmultiplied(240, 242, 248, 220);
             // Up & Down chevrons
@@ -7926,12 +8189,13 @@ impl RustPdfApp {
                                         .strong()
                                         .color(Color32::WHITE),
                                 )
-                                .fill(ACCENT),
+                                .fill(ui.visuals().selection.bg_fill),
                             )
                             .clicked()
                         {
                             match self.voice_recorder.stop_and_save() {
                                 Ok((wav_path, dur)) => {
+                                    let vn_acc = self.config.theme.palette().accent;
                                     if let Some(tab) = self.tabs.get_mut(self.active_tab) {
                                         let lbl = if pvn.label.trim().is_empty() {
                                             format!("Voice Note (p.{})", pvn.page_index + 1)
@@ -7944,7 +8208,7 @@ impl RustPdfApp {
                                             label: lbl,
                                             audio_path: wav_path,
                                             duration_secs: dur,
-                                            color: [234, 88, 12, 255],
+                                            color: [vn_acc.r(), vn_acc.g(), vn_acc.b(), 255],
                                         });
                                         tab.redo_stack.clear();
                                     }
@@ -7997,7 +8261,7 @@ impl RustPdfApp {
                     if prompt.wrong_password {
                         ui.label(
                             RichText::new("Incorrect password. Please try again.")
-                                .color(ACCENT_SOFT)
+                                .color(ui.visuals().hyperlink_color)
                                 .size(12.0),
                         );
                     }
@@ -8041,26 +8305,45 @@ impl RustPdfApp {
             }
         }
 
-        // Toast notification
+        // Smooth animated theme-synced Toast notification
+        let toast_active = self.toast.as_ref().is_some_and(|t| Instant::now() < t.expires);
+        let toast_t = ctx.animate_bool_with_time(
+            egui::Id::unique("rust_pdf_toast_anim"),
+            toast_active,
+            0.20,
+        );
         if let Some(toast) = &self.toast {
             if Instant::now() < toast.expires {
+                let pal_t = self.config.theme.palette();
+                let y_off = -24.0 - 16.0 * toast_t;
                 egui::Area::new(egui::Id::unique("rust_pdf_toast"))
-                    .anchor(egui::Align2::CENTER_BOTTOM, Vec2::new(0.0, -38.0))
+                    .anchor(egui::Align2::CENTER_BOTTOM, Vec2::new(0.0, y_off))
                     .show(ctx, |ui| {
                         Frame::new()
-                            .fill(Color32::from_rgba_unmultiplied(24, 26, 33, 240))
-                            .stroke(Stroke::new(1.0, ACCENT.gamma_multiply(0.8)))
-                            .corner_radius(CornerRadius::same(8))
-                            .inner_margin(Margin::symmetric(16, 8))
+                            .fill(pal_t.card_bg.gamma_multiply(0.98))
+                            .stroke(Stroke::new(1.1, pal_t.accent.gamma_multiply(0.85)))
+                            .corner_radius(CornerRadius::same(10))
+                            .shadow(egui::Shadow {
+                                offset: [0, 6],
+                                blur: 18,
+                                spread: 0,
+                                color: Color32::from_black_alpha(if pal_t.is_dark { 120 } else { 36 }),
+                            })
+                            .inner_margin(Margin::symmetric(14, 8))
                             .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new(&toast.message)
-                                        .size(12.5)
-                                        .color(Color32::WHITE),
-                                );
+                                ui.horizontal(|ui| {
+                                    let (dot_r, _) =
+                                        ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                                    ui.painter().circle_filled(dot_r.center(), 3.8, pal_t.accent);
+                                    ui.label(
+                                        RichText::new(&toast.message)
+                                            .size(12.4)
+                                            .color(pal_t.text_color),
+                                    );
+                                });
                             });
                     });
-                ctx.request_repaint_after(Duration::from_millis(250));
+                ctx.request_repaint_after(Duration::from_millis(200));
             } else {
                 self.toast = None;
             }
@@ -8859,14 +9142,18 @@ fn studio_pill_btn(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Respon
         RichText::new(label).size(11.6)
     };
     let mut btn = egui::Button::new(text)
-        .corner_radius(CornerRadius::same(6))
-        .min_size(Vec2::new(0.0, 24.0));
+        .corner_radius(CornerRadius::same(7))
+        .min_size(Vec2::new(0.0, 25.0));
     btn = if active {
         btn.fill(ui.visuals().selection.bg_fill)
     } else {
         btn.fill(Color32::TRANSPARENT)
     };
-    ui.add(btn)
+    let resp = ui.add(btn);
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    resp
 }
 
 fn studio_icon_btn(label: &str) -> egui::Button<'_> {

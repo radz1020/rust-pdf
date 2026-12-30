@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.3.0
+- Redesigned the UI with crisp GPU-drawn vector icons across the top bars, left activity rail, floating selection bar, and Welcome screen.
+- Added smooth micro-animations (150-200ms hover transitions, animated left-rail active indicator, sliding text-selection quick bar, and animated toast notifications).
+- Fixed all hardcoded orange elements across dialogs, the text selection bar, selection highlights, loupe, reading ruler, and autoscroll compass so everything matches your chosen theme cleanly.
+
 ## 6.2.1
 - Fixed in-app Software Updates failing to connect by switching to native Windows WinHTTP (TLS 1.3 + automatic system proxy and redirects).
 - Updated header and status bar version labels to display the live version dynamically.
